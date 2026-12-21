@@ -2,7 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161c26" media="(prefers-color-scheme: dark)">
+<script>
+/* Phone check. Adds the "mobile" class to <html>, which turns on the phone layout.
+   Phones always get it, and so does any window as narrow as a phone. */
+(() => {
+  const ua = navigator.userAgent, phone = /iPhone|iPod|Android.+Mobile|Windows Phone/i.test(ua);
+  const narrow = matchMedia('(max-width:700px)'), root = document.documentElement;
+  const check = () => { const on = phone || narrow.matches; if (root.classList.contains('mobile') === on) return; root.classList.toggle('mobile', on); dispatchEvent(new Event('layoutswitch')); };
+  check(); narrow.addEventListener('change', check);
+})();
+</script>
 <title>FRC Scout</title>
 <meta name="claude:search" content="A scouting, pick list and match schedule app for an FRC robotics team at competitions. Scouts tap counters for each robot during a match, the app averages every team's scoring and climbing, the drive team sees a countdown to their next match with partners and opponents, and strategy builds a ranked pick list for alliance selection. Teams join with a 4-digit code and can create competitions.">
 <style>
@@ -68,11 +81,11 @@ h3{font-size:14px;margin:0 0 6px;color:var(--muted);font-weight:600}
   <span id="sync" class="pill"><i></i><span>Saved on this device</span></span>
 </div>
 <nav id="tabs">
-  <button data-tab="next">Next match</button>
-  <button data-tab="schedule">Schedule</button>
-  <button data-tab="scout">Scout</button>
-  <button data-tab="teams">Teams</button>
-  <button data-tab="pick">Pick list</button>
+  <button data-tab="next" aria-label="Next match"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span class="long">Next match</span><span class="short">Next</span></button>
+  <button data-tab="schedule" aria-label="Schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="long">Schedule</span><span class="short">Schedule</span></button>
+  <button data-tab="scout" aria-label="Scout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg><span class="long">Scout</span><span class="short">Scout</span></button>
+  <button data-tab="teams" aria-label="Teams"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21v-7M12 21V4M19 21v-11"/></svg><span class="long">Teams</span><span class="short">Teams</span></button>
+  <button data-tab="pick" aria-label="Pick list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11M3 6l1.5 1.5L7 4.5M3 12l1.5 1.5L7 10.5M3 18l1.5 1.5L7 16.5"/></svg><span class="long">Pick list</span><span class="short">Picks</span></button>
 </nav>
 
 <style>
@@ -195,6 +208,164 @@ details summary{cursor:pointer;font-weight:600;padding:4px 0}
 .rep{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
 .rep:last-child{border-bottom:none}
 </style>
+<style>
+/* =====================================================================
+   PHONE LAYOUT. Only applies when <html> has the "mobile" class, which the
+   script in <head> sets. Computers and tablets keep the layout above.
+   ===================================================================== */
+#tabs svg{display:none}#tabs .short{display:none}
+html.mobile{--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
+  --btn:light-dark(#1f5fd6,#2c68d8);--redS:light-dark(#c92a3a,#c23443);--blueS:light-dark(#1f5fd6,#2c62c9);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.mobile body{-webkit-tap-highlight-color:transparent;font-size:16px}
+.mobile button{min-height:46px;border-radius:10px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mobile button.sm{min-height:44px;padding:6px 14px;font-size:15px}
+.mobile button:active:not(:disabled){transform:scale(.96);filter:brightness(.93)}
+.mobile button.primary,.mobile button.on{background:var(--btn);border-color:var(--btn)}
+.mobile input,.mobile select,.mobile textarea{font-size:16px!important;border-radius:10px;min-height:46px;padding:9px 12px}
+.mobile input[type=date],.mobile input[type=datetime-local]{-webkit-appearance:none;appearance:none;width:100%}
+/* top bar */
+.mobile #top{height:auto;min-height:56px;gap:4px;padding:env(safe-area-inset-top,0px) calc(6px + var(--sr)) 0 calc(8px + var(--sl))}
+.mobile #top .brand,.mobile #top>.grow{display:none}
+.mobile #evSel{flex:1;max-width:none;border:none;font-size:17px!important;font-weight:700;text-overflow:ellipsis;padding:9px 28px 9px 8px;-webkit-appearance:none;appearance:none;
+  background:linear-gradient(45deg,transparent 50%,var(--muted) 50%) right 14px center/6px 6px no-repeat,linear-gradient(-45deg,transparent 50%,var(--muted) 50%) right 8px center/6px 6px no-repeat}
+.mobile #teamBtn{flex:0 1 auto;max-width:38vw;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:600}
+.mobile #sync{flex:none;width:40px;height:46px;justify-content:center;padding:0;cursor:pointer}
+.mobile #sync span{display:none}.mobile #sync i{width:11px;height:11px}
+/* bottom tab bar */
+.mobile #tabs{order:3;gap:0;padding:4px calc(4px + var(--sr)) calc(4px + var(--sb)) calc(4px + var(--sl));border:0;border-top:1px solid var(--line);background:var(--panel);overflow:visible}
+.mobile #tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;padding:4px 0;font-size:12px;font-weight:600}
+.mobile #tabs svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mobile #tabs .long{display:none}.mobile #tabs .short{display:inline}
+.mobile #tabs button.on{background:var(--selBg);border-color:transparent;color:var(--accent)}
+.mobile.kb #tabs{display:none}
+.mobile main{overscroll-behavior:contain}
+.mobile .wrap{padding:12px calc(12px + var(--sr)) 24px calc(12px + var(--sl))}
+.mobile .card,.mobile .sect{border-radius:14px;padding:14px;margin-bottom:12px}
+.mobile .empty{border-radius:14px}
+.mobile details.card{padding:0 14px}
+.mobile details.card[open]{padding-bottom:14px}
+.mobile details summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0;list-style:none}
+.mobile details summary::-webkit-details-marker{display:none}
+.mobile details summary::after{content:"";width:9px;height:9px;flex:none;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 4px 0 0}
+.mobile details[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.mobile #toast{bottom:calc(78px + var(--sb));width:max-content;max-width:calc(100vw - 32px);border-radius:12px;padding:12px 16px}
+/* next match */
+.mobile .queue{background:light-dark(#c8243a,#c4293c);border-radius:14px;padding:14px 16px;font-size:20px;line-height:1.25}
+.mobile .nm-hero{display:block;border:0;border-radius:18px;padding:18px;color:#fff}
+.mobile .nm-hero.red{background:var(--redS)}.mobile .nm-hero.blue{background:var(--blueS)}
+.mobile .nm-hero .lbl{color:#fff;font-size:15px}
+.mobile .nm-hero .big{font-size:32px;margin:2px 0 4px}
+.mobile #countdown{font-size:clamp(46px,16vw,84px);text-align:left;margin-top:14px;letter-spacing:-.04em;white-space:nowrap}
+.mobile .alli{gap:12px;margin-bottom:12px}.mobile .alli .card{margin:0}
+.mobile .alli h3{font-size:15px}
+.mobile .tcard{border-radius:12px;padding:10px 14px;min-height:60px}
+.mobile .tcard b{font-size:22px}
+.mst{display:grid;grid-template-columns:repeat(3,54px);text-align:right}
+.mst span{font-size:17px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.mst small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.mobile .donebtn{width:100%}
+.mobile .delay button{flex:1;font-size:18px;font-weight:700}
+.mobile .check label{min-height:50px;padding:4px 0;border-bottom:1px solid var(--line)}.mobile .check label:last-child{border:0}
+.mobile .check input{width:26px;height:26px;min-height:0;flex:none;accent-color:var(--btn)}
+/* match cards */
+.mobile .schcard{border:0;padding:0;margin-top:18px}
+.mobile details.card{margin-bottom:8px}.mobile details:not([open]) summary{min-height:48px}
+.mobile .schcard #mClear{width:100%;margin-top:16px}
+.mcs{display:flex;flex-direction:column;gap:8px}
+.mc{display:grid;grid-template-columns:82px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.mc.done{opacity:.6}.mc.ours{border-color:#f5b700;border-width:2px}
+.mc .ml b{font-size:20px;display:block;line-height:1.2}.mc .ml small{color:var(--muted);font-size:13px;display:block}
+.mc .al{display:grid;gap:5px}
+.mc .al div{display:grid;grid-template-columns:repeat(3,1fr);border-radius:8px;padding:6px 2px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;font-size:15px}
+.mc .al .r{background:var(--redBg);color:var(--red)}.mc .al .b{background:var(--blueBg);color:var(--blue)}
+.mc .tn{min-width:0;position:relative}.mc .tn.me{font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.mc .tn.sc::after{content:"";position:absolute;top:0;right:4px;width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.mc .acts{display:grid;gap:6px}
+@media(max-width:374px){.mc{grid-template-columns:72px minmax(0,1fr)}.mc .acts{grid-column:1/-1;grid-template-columns:2fr 1fr}}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--panel2);border-radius:12px;padding:3px;margin-bottom:10px}
+.mobile .seg button{border:0;background:none;min-height:44px;font-size:15px;font-weight:600;color:var(--muted);padding:4px}
+.mobile .seg button.on{background:var(--bg);color:var(--text)}
+/* forms */
+.mobile .mform{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 8px}
+.mobile .mform label{grid-column:span 2!important;font-size:14px}.mobile .mform label:nth-child(2){grid-column:span 4!important}
+.mobile .mform .r input,.mobile .mform .b input{text-align:center;font-weight:700;padding:9px 4px}
+.mobile .mform button{grid-column:1/-1}
+.mobile .evform{grid-template-columns:1fr 1fr}.mobile .evform label{font-size:14px;justify-content:flex-end}.mobile .evform label:first-child{grid-column:1/-1}
+/* scout */
+.mobile .scpick{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px}
+.mobile .scpick label{display:flex;flex-direction:column;gap:4px;font-size:14px!important}
+.mobile .slots button{min-height:52px;font-size:17px}
+.mobile .slots button.r.on{background:var(--redS);border-color:var(--redS)}.mobile .slots button.b.on{background:var(--blueS);border-color:var(--blueS)}
+.mobile .who{font-size:52px;line-height:1.1;padding:10px 0 0;font-variant-numeric:tabular-nums}
+.mobile .sect>h2{font-size:18px}
+.mobile .ctr{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0}
+.mobile .ctr .nm{flex:1 1 calc(100% - 100px)}
+.mobile .ctr .nm small{font-size:14px}
+.mobile .ctr .ct{display:contents}
+.mobile .ctr .val{flex:0 0 84px;text-align:right;font-size:36px;line-height:1}
+.mobile .ctr .ct button{order:2;flex:1 1 18%;min-width:0;min-height:62px;font-size:21px;border-radius:12px;padding:0}
+.mobile .ctr .ct button[data-v="1"]{flex-grow:2.2;background:var(--btn);border-color:var(--btn);color:#fff}
+.mobile .ctr .toggle,.mobile .ctr .opts{flex:1 1 100%;flex-wrap:nowrap}
+.mobile .ctr:has(.toggle>button:only-child) .nm{flex:1 1 40%}.mobile .ctr .toggle:has(>button:only-child){flex:0 0 150px}
+.mobile .ctr .toggle button,.mobile .ctr .opts button{flex:1;min-width:0;min-height:54px;padding:4px;font-weight:600;white-space:normal;line-height:1.2}
+.mobile .sect>.opts{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.mobile .sect>.opts button{grid-column:span 2;min-width:0;min-height:62px;padding:4px;font-weight:600;white-space:normal;line-height:1.2}
+.mobile .sect>.opts button:nth-child(-n+2){grid-column:span 3;min-height:54px}
+.mobile .submitbar{margin:0 calc(-12px - var(--sr)) -24px calc(-12px - var(--sl));padding:8px calc(12px + var(--sr)) 8px calc(12px + var(--sl));z-index:5}
+.mobile .submitbar #scPts{flex:0 0 auto;min-width:70px;font-size:14px;line-height:1.2}
+.mobile .submitbar #scPts b{display:block;font-size:22px}.submitbar #scPts b.r{color:var(--red)}.submitbar #scPts b.b{color:var(--blue)}
+.mobile .submitbar button.primary{min-height:56px}
+.mobile.kb .submitbar{position:static}
+/* teams */
+.tctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) 48px;gap:8px;margin-bottom:12px}
+.tctl button{padding:0;font-size:20px}
+.tm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:baseline;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.tm:active{background:var(--panel)}
+.tm .no{font-size:24px;font-weight:800}.tm .no i{font:600 14px system-ui;color:var(--muted);display:inline-block;min-width:26px}.tm .no small{font-size:14px;font-weight:400;color:var(--muted)}
+.tm .hd{font-size:24px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}.tm .hd small{font-size:13px;font-weight:400;color:var(--muted)}
+.tm .trk{grid-column:1/-1;height:6px;border-radius:3px;background:var(--panel2)}.tm .trk i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.tm .ms{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);font-weight:700;font-variant-numeric:tabular-nums}
+.tm .ms small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+/* pick list */
+.pctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:10px}
+.pctl.two{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.mobile .pctl.two button{white-space:normal;font-size:15px;line-height:1.2;padding:6px}
+.mobile .prow{grid-template-columns:34px 24px minmax(0,1fr) auto 44px;gap:6px;border-radius:12px;padding:8px 6px 8px 4px}
+.mobile .prow.picked{opacity:1;background:var(--panel)}.mobile .prow.picked .pinfo,.mobile .prow.picked .prank{opacity:.6}
+.mobile .grip{font-size:26px;line-height:1;padding:12px 0}
+.mobile .prow .ptn{font-size:22px;line-height:1.2}
+.mobile .prow .pinfo{gap:1px}.mobile .prow .pinfo small{font-size:13px;line-height:1.3}
+.mobile .prow .pinfo .nt{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mobile .prow .more{padding:0;border:0;background:none;font-size:22px}
+.mobile .prow .pk{min-width:84px;padding:6px 8px}
+.mobile .pext{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:4px 2px 2px 6px}
+.mobile .pext input{grid-column:1/-1;width:100%}
+.mobile .pext button{padding:4px;font-size:14px;white-space:normal;line-height:1.15}
+/* bottom sheets */
+.mobile .modal{place-items:end stretch;padding:0}
+.mobile .mbox{width:100%;max-width:640px;margin:0 auto;border-radius:20px 20px 0 0;border-width:1px 0 0;max-height:90vh;max-height:90dvh;padding:0 16px calc(16px + var(--sb));overscroll-behavior:contain;animation:sheet .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes sheet{from{transform:translateY(40%)}}
+.mobile .mbox::before{content:"";flex:none;width:40px;height:5px;border-radius:3px;background:var(--line);margin:9px auto 0}
+.mobile .mbox>*{flex-shrink:0}
+.mobile .mbox p{font-size:15px!important}
+.mobile .trow{flex-wrap:wrap;border-radius:12px}.mobile .trow .tnm{flex:1 1 120px}
+.mobile .tnew input{flex:1 1 100%!important}.mobile .tnew button{flex:1}
+.mobile #teamBox>.row:last-child{position:sticky;bottom:calc(-16px - var(--sb));background:var(--bg);margin:0 -16px;padding:10px 16px calc(10px + var(--sb))}
+.mobile #teamBox>.row:last-child .grow{display:none}.mobile #tClose{flex:1}
+.mobile #evCancel,.mobile #evSave{flex:1}.mobile #evSave{flex:2}.mobile #evSave~*,.mobile #evModal .row .grow{display:none}
+.mobile #tvBox>.row:first-of-type{position:sticky;top:0;background:var(--bg);padding:4px 0;z-index:1}
+.mobile .kv{grid-template-columns:repeat(3,1fr)}.mobile .kv b{font-size:19px}.mobile .kv span{font-size:13px}.mobile .kv div{border-radius:10px}
+/* phone turned sideways: tabs move to the left edge so the page keeps its height */
+@media(orientation:landscape) and (max-height:500px) and (min-width:560px){
+  .mobile body{display:grid;grid-template:auto minmax(0,1fr)/calc(72px + var(--sl)) minmax(0,1fr)}
+  .mobile #top{grid-area:1/2;min-height:50px;padding-left:8px}
+  .mobile #tabs{grid-area:1/1/3/2;flex-direction:column;border-top:0;border-right:1px solid var(--line);padding:4px 4px 4px calc(4px + var(--sl))}
+  .mobile #tabs button{min-height:0}
+  .mobile main{grid-area:2/2}
+  .mobile .wrap{padding-left:12px}.mobile .submitbar{margin-left:-12px;padding-left:12px}
+  .mobile #toast{bottom:20px}
+  .mobile .nm-hero{display:grid}.mobile #countdown{margin:0;font-size:60px}
+}
+</style>
 
 <main id="main"><div class="wrap" id="view"></div></main>
 
@@ -242,6 +413,8 @@ const num = (v, d = 0) => { const n = parseFloat(v); return Number.isFinite(n) ?
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = (n, d = 1) => Number.isFinite(+n) ? (+n).toFixed(d) : '–';
 const clone = o => JSON.parse(JSON.stringify(o));
+const MOB = () => document.documentElement.classList.contains('mobile');
+const tapWord = () => MOB() ? 'Tap' : 'Click';
 const teamNum = v => String(v ?? '').replace(/\D/g, '').slice(0, 5);
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -321,7 +494,7 @@ function setSync() {
   else if (!SYNC.ready.events) { cls = SYNC.slow ? 'bad' : 'busy'; txt = SYNC.slow ? "Can't reach sync" : 'Connecting…'; tip = 'Entries are kept and sync once connected.'; }
   else if (SYNC.dirty.size) { cls = 'busy'; txt = `Saving ${SYNC.dirty.size}…`; tip = 'Uploading to your team.'; }
   else { cls = 'ok'; txt = 'Synced'; tip = 'Everyone on your team sees the same data.'; }
-  el.className = 'pill ' + cls; t.textContent = txt; el.title = tip;
+  el.className = 'pill ' + cls; t.textContent = txt; el.title = tip; el.setAttribute('aria-label', txt + '. ' + tip);
 }
 function onSubErr(e) { if (e && ['revoked', 'not_granted', 'unavailable'].includes(e.code)) { SYNC.failed = true; setSync(); } }
 function applyColl(rel, snap) {
@@ -452,7 +625,7 @@ function subscribeTeams() {
     }, () => {});
   } catch (e) {}
 }
-function renderTeamBtn() { const b = $('#teamBtn'); b.textContent = TEAM ? 'Team: ' + teamLabel() : 'Join team'; b.classList.toggle('primary', !TEAM); }
+function renderTeamBtn() { const b = $('#teamBtn'); b.textContent = TEAM ? (MOB() ? '' : 'Team: ') + teamLabel() : 'Join team'; b.classList.toggle('primary', !TEAM); }
 const TM = { mode: null, delArmed: 0, fails: 0, until: 0 };
 function renderTeamModal(msg) {
   const joined = joinedTeams().filter(id => TEAMS[id] || id === TEAM);
@@ -461,7 +634,7 @@ function renderTeamModal(msg) {
   const row = (id, name, sub) => {
     const cur = (id || '') === TEAM, admin = cur && id && mineTeams().includes(id);
     return `<div class="trow ${cur ? 'cur' : ''}"><div class="tnm"><b>${esc(name)}${cur ? ' <span class="muted" style="font-weight:400">(you’re here)</span>' : ''}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
-      ${admin ? `<button class="sm" data-tcode>Change code</button><button class="sm danger" data-tdel>${TM.delArmed && Date.now() - TM.delArmed < 4000 ? 'Click again to delete' : 'Delete team'}</button>` : ''}
+      ${admin ? `<button class="sm" data-tcode>Change code</button><button class="sm danger" data-tdel>${TM.delArmed && Date.now() - TM.delArmed < 4000 ? tapWord() + ' again to delete' : 'Delete team'}</button>` : ''}
       ${cur ? '' : `<button class="sm" data-topen="${id}">Open</button>`}${id ? `<button class="sm" data-tleave="${id}" title="Removes this team from this device">Forget</button>` : ''}</div>`;
   };
   const locked = Date.now() < TM.until;
@@ -611,13 +784,14 @@ function statsFor(eid) {
   }
   return out;
 }
+const climbShort = c => ({ L1: 'L1', L2: 'L2', L3: 'L3' }[c] || '–');
 const climbName = c => (CLIMBS.find(x => x[0] === c) || [, '–'])[1];
 
 /* ============================== tabs ============================== */
-function setTab(t) { ui.tab = t; lsSet('sc.tab', t); render(); }
+function setTab(t) { ui.tab = t; lsSet('sc.tab', t); render(); $('#main').scrollTo({ top: 0 }); }
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
 function render() {
-  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
+  $$('#tabs button').forEach(b => { const on = b.dataset.tab === ui.tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const ev = curEvent(), v = $('#view');
   if (!ev) {
     v.innerHTML = `<div class="empty"><h2>No competition yet</h2><p>Make one for your next event. Then add the match schedule, and scouts can start entering data.</p><button class="primary" id="emptyNew" style="margin-top:10px">+ New competition</button>
@@ -637,6 +811,7 @@ function nextOurMatch(ev) {
 }
 function teamChip(t, st, us) {
   const s = st[t] || {};
+  if (MOB()) return `<div class="tcard ${String(t) === String(us) ? 'us' : ''}" data-team="${esc(t)}"><b>${esc(t)}</b>${s.n ? `<div class="mst"><span>${fmt(s.avgPts)}<small>pts</small></span><span>${fmt(s.avgAuto + s.avgTele)}<small>fuel</small></span><span>${climbShort(s.climbBest)}<small>climb</small></span></div>` : '<span class="st">Not scouted yet</span>'}</div>`;
   return `<div class="tcard ${String(t) === String(us) ? 'us' : ''}" data-team="${esc(t)}"><b>${esc(t)}</b><div class="st">${s.n ? `${fmt(s.avgPts)} pts avg · best climb ${esc(climbName(s.climbBest))}<br>${fmt(s.avgAuto)} auto fuel · ${fmt(s.avgTele)} teleop fuel` : 'Not scouted yet'}</div></div>`;
 }
 function renderNext(ev) {
@@ -653,11 +828,11 @@ function renderNext(ev) {
       <div id="countdown">${m.time ? '' : '--:--'}</div></div>
       <div class="alli"><div class="side-${side}"><h3>With us (${side})</h3>${(m[side] || []).map(t => teamChip(t, st, ev.us)).join('')}</div>
       <div class="side-${other}"><h3>Against (${other})</h3>${(m[other] || []).map(t => teamChip(t, st, ev.us)).join('')}</div></div>
-      <div class="row" style="margin:6px 0 14px"><button data-done="${esc(m.id)}">Mark ${esc(m.label)} played</button></div>`;
+      <div class="row" style="margin:6px 0 14px"><button class="donebtn" data-done="${esc(m.id)}">Mark ${esc(m.label)} played</button></div>`;
   } else h += `<div class="card"><h2>That’s all your scheduled matches.</h2><p class="muted">Add playoff matches on the Schedule tab when you know them.</p></div>`;
   h += `<div class="alli"><div class="card"><h2>Field running late?</h2><div class="delay"><button data-delay="-5">−5</button><b style="min-width:80px;text-align:center">${num(ev.delayMin)} min</b><button data-delay="5">+5</button><button data-delay="0" class="sm">Reset</button></div><p class="muted" style="font-size:13px;margin:8px 0 0">Shifts every countdown for everyone on your team.</p></div>
     <div class="card check"><h2>Before ${m ? esc(m.label) : 'the match'}</h2>${(ev.checklist || DEFAULT_CHECK).map((c, i) => `<label><input type="checkbox" data-chk="${i}" ${m && chkGet(m.id, i) ? 'checked' : ''} ${m ? '' : 'disabled'}> ${esc(c)}</label>`).join('')}</div></div>
-    <div class="card"><h2>Our matches</h2><div class="scroll"><table class="mlist"><thead><tr><th>Match</th><th>Time</th><th>Red</th><th>Blue</th><th></th></tr></thead><tbody>${list.map(x => matchRow(x, ev, true)).join('')}</tbody></table></div></div>`;
+    <div class="card"><h2>Our matches</h2>${MOB() ? `<div class="mcs">${list.map(x => matchCard(x, ev, true)).join('')}</div></div>` : `<div class="scroll"><table class="mlist"><thead><tr><th>Match</th><th>Time</th><th>Red</th><th>Blue</th><th></th></tr></thead><tbody>${list.map(x => matchRow(x, ev, true)).join('')}</tbody></table></div></div>`}`;
   v.innerHTML = h; tick();
 }
 function chkGet(mid, i) { return lsGet(nsKey(`sc.chk.${mid}.${i}`)) === '1'; }
@@ -667,6 +842,15 @@ function matchRow(m, ev, compact) {
   return `<tr class="${m.done ? 'done' : ''}"><td><b>${esc(m.label)}</b></td><td>${esc(m.time ? timeLabel(m.time) : '–')}</td>
     <td class="r">${(m.red || []).map(t => tn(t, 'r')).join(' ')}</td><td class="b">${(m.blue || []).map(t => tn(t, 'b')).join(' ')}</td>
     <td>${compact ? '' : `<button class="sm" data-scoutm="${esc(m.id)}">Scout</button> <button class="sm" data-editm="${esc(m.id)}">Edit</button> <button class="sm danger" data-delm="${esc(m.id)}">✕</button>`}</td></tr>`;
+}
+/* phone version of a schedule row */
+function matchCard(m, ev, compact) {
+  const scouted = new Set(reportsOf(ev.id).filter(r => r.matchId === m.id).map(r => String(r.team))), us = String(ev.us || '');
+  const tn = t => `<span class="tn ${us && String(t) === us ? 'me' : ''} ${scouted.has(String(t)) ? 'sc' : ''}">${esc(t || '–')}</span>`;
+  const d = m.time ? new Date(m.time) : null;
+  return `<div class="mc ${m.done ? 'done' : ''} ${!compact && us && slotOf(m, us) ? 'ours' : ''}"><div class="ml"><b>${esc(m.label)}</b><small>${d ? `${esc(d.toLocaleDateString([], { weekday: 'short' }))}<br>${esc(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}` : 'No time'}</small></div>
+    <div class="al"><div class="r">${(m.red || []).map(tn).join('')}</div><div class="b">${(m.blue || []).map(tn).join('')}</div></div>
+    ${compact ? '' : `<div class="acts"><button class="sm primary" data-scoutm="${esc(m.id)}">Scout</button><button class="sm" data-editm="${esc(m.id)}">Edit</button></div>`}</div>`;
 }
 function tick() {
   const ev = curEvent(); if (!ev || ui.tab !== 'next') return;
@@ -687,12 +871,14 @@ $('#view').addEventListener('click', e => {
 $('#view').addEventListener('change', e => { const c = e.target.closest('[data-chk]'); if (c) { const m = nextOurMatch(curEvent()); if (m) lsSet(nsKey(`sc.chk.${m.id}.${c.dataset.chk}`), c.checked ? '1' : '0'); } });
 
 /* ============================== SCHEDULE ============================== */
-const SCH = { edit: null };
+const SCH = { edit: null, open: false, filter: 'all' };
 function renderSchedule(ev) {
   const ms = matchesOf(ev.id), e = SCH.edit ? ST[`events/${ev.id}/matches/${SCH.edit}`] : null;
   const val = (side, i) => e ? esc((e[side] || [])[i] || '') : '';
+  const mob = MOB(), scoutedIn = m => new Set(reportsOf(ev.id).filter(r => r.matchId === m.id).map(r => String(r.team))).size;
+  const shown = !mob ? ms : ms.filter(m => SCH.filter === 'ours' ? slotOf(m, ev.us) : SCH.filter === 'todo' ? scoutedIn(m) < 6 : true);
   $('#view').innerHTML = `
-    <details class="card" ${ev.us ? '' : 'open'}><summary>Competition settings: ${esc(ev.name)}</summary>
+    <details class="card" ${ev.us ? '' : 'open'}><summary>${mob ? 'Competition settings' : `Competition settings: ${esc(ev.name)}`}</summary>
       <form class="evform" id="evEdit" style="margin-top:10px">
         <label>Name<input data-ev="name" value="${esc(ev.name)}" maxlength="60"></label>
         <label>Our team number<input data-ev="us" value="${esc(ev.us || '')}" inputmode="numeric" maxlength="5"></label>
@@ -703,22 +889,23 @@ function renderSchedule(ev) {
       <label style="display:block;margin-top:10px;font-size:12px;color:var(--muted)">Pre-match checklist (one per line)<textarea data-ev="checklist" style="min-height:90px;font:14px system-ui">${esc((ev.checklist || DEFAULT_CHECK).join('\n'))}</textarea></label>
       <div class="row" style="margin-top:8px"><span class="grow"></span><button class="danger" id="evDel">Delete competition</button></div>
     </details>
-    <div class="card"><h2>${e ? `Edit ${esc(e.label)}` : 'Add a match'}</h2>
+    ${mob ? `<details class="card" id="mAdd" ${e || SCH.open || !ms.length ? 'open' : ''}><summary>${e ? `Edit ${esc(e.label)}` : 'Add a match'}</summary>` : `<div class="card"><h2>${e ? `Edit ${esc(e.label)}` : 'Add a match'}</h2>`}
       <form class="mform" id="mForm">
         <label>Match<input id="mLabel" placeholder="Q1" value="${e ? esc(e.label) : esc(nextLabel(ms))}" maxlength="8" required></label>
         <label style="grid-column:span 2">Time<input id="mTime" type="datetime-local" value="${e && e.time ? localDT(e.time) : ''}"></label>
         ${[0, 1, 2].map(i => `<label class="r">Red ${i + 1}<input data-side="red" data-i="${i}" inputmode="numeric" maxlength="5" value="${val('red', i)}"></label>`).join('')}
         ${[0, 1, 2].map(i => `<label class="b">Blue ${i + 1}<input data-side="blue" data-i="${i}" inputmode="numeric" maxlength="5" value="${val('blue', i)}"></label>`).join('')}
-        <button class="primary">${e ? 'Save match' : 'Add match'}</button>${e ? '<button type="button" id="mCancel">Cancel</button>' : ''}
-      </form></div>
+        <button class="primary">${e ? 'Save match' : 'Add match'}</button>${e ? '<button type="button" id="mCancel">Cancel</button>' : ''}${e && mob ? `<button type="button" class="danger" data-delm="${esc(e.id)}">Delete ${esc(e.label)}</button>` : ''}
+      </form>${mob ? '</details>' : '</div>'}
     <details class="card"><summary>Paste the whole schedule</summary>
       <p class="muted" style="font-size:14px">One match per line: the match name, an optional time, then six team numbers (red 1–3, then blue 1–3). Copying the schedule table from the FRC Events site or The Blue Alliance usually works.</p>
       <textarea id="bulk" placeholder="Q1 9:00 254 1678 4414 118 148 1323&#10;Q2 9:07 971 2056 3310 6328 1690 4481"></textarea>
       <div class="row" style="margin-top:8px"><label class="muted" style="font-size:13px">Day for these times <input type="date" id="bulkDay" value="${esc(ev.start || todayStr())}"></label><span class="grow"></span><button class="primary" id="bulkGo">Add matches</button></div>
       <div class="muted" id="bulkMsg" style="font-size:13px;margin-top:6px"></div>
     </details>
-    <div class="card"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Schedule</h2><span class="muted">${ms.length} match${ms.length === 1 ? '' : 'es'} · ✓ = scouted</span><span class="grow"></span>${ms.length ? '<button class="sm danger" id="mClear">Delete all matches</button>' : ''}</div>
-      ${ms.length ? `<div class="scroll"><table class="mlist"><thead><tr><th>Match</th><th>Time</th><th>Red</th><th>Blue</th><th></th></tr></thead><tbody>${ms.map(m => matchRow(m, ev, false)).join('')}</tbody></table></div>` : '<p class="muted">No matches yet. Add them above, or paste the whole schedule.</p>'}
+    <div class="card schcard"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Schedule</h2><span class="muted">${ms.length} match${ms.length === 1 ? '' : 'es'} · ${mob ? 'green dot' : '✓'} = scouted</span><span class="grow"></span>${ms.length && !mob ? '<button class="sm danger" id="mClear">Delete all matches</button>' : ''}</div>
+      ${ms.length && mob ? `<div class="seg">${[['all', 'All'], ...(ev.us ? [['ours', 'Ours']] : []), ['todo', 'To scout']].map(([k, l]) => `<button data-mf="${k}" class="${SCH.filter === k ? 'on' : ''}" aria-pressed="${SCH.filter === k}">${l}</button>`).join('')}</div>
+      <div class="mcs">${shown.map(m => matchCard(m, ev, false)).join('') || '<p class="muted">No matches here.</p>'}</div><button class="danger" id="mClear">Delete all matches</button>` : ms.length ? `<div class="scroll"><table class="mlist"><thead><tr><th>Match</th><th>Time</th><th>Red</th><th>Blue</th><th></th></tr></thead><tbody>${ms.map(m => matchRow(m, ev, false)).join('')}</tbody></table></div>` : '<p class="muted">No matches yet. Add them above, or paste the whole schedule.</p>'}
     </div>`;
 }
 function nextLabel(ms) { const q = ms.map(m => /^Q(\d+)$/i.exec(m.label || '')).filter(Boolean).map(x => +x[1]); return 'Q' + ((q.length ? Math.max(...q) : 0) + 1); }
@@ -736,8 +923,8 @@ $('#view').addEventListener('submit', e => {
   const tv = $('#mTime').value, time = tv ? new Date(tv).getTime() : null;
   const id = SCH.edit || ('m' + uid()), p = `events/${ev.id}/matches/${id}`;
   if (!SCH.edit && matchesOf(ev.id).some(m => m.label === label)) { toast(`${label} is already in the schedule. Use Edit to change it.`); return; }
-  put(p, { ...(ST[p] || {}), id, label, time, red, blue }); SCH.edit = null; render(); toast(`Saved ${label}`);
-  setTimeout(() => { const f = $('[data-side=red][data-i="0"]'); if (f) f.focus(); }, 30);
+  put(p, { ...(ST[p] || {}), id, label, time, red, blue }); SCH.open = !SCH.edit; SCH.edit = null; render(); toast(`Saved ${label}`);
+  if (!MOB() || SCH.open) setTimeout(() => { const f = $('[data-side=red][data-i="0"]'); if (f) f.focus(); }, 30);
 });
 $('#view').addEventListener('input', e => {
   if (e.target.dataset.side) e.target.value = teamNum(e.target.value);
@@ -753,14 +940,15 @@ $('#view').addEventListener('change', e => {
   put('events/' + ev.id, ev); renderEvSel(); toast('Saved');
 });
 let armed = {};
-function arm(key, btn, label) { if (armed[key] && Date.now() - armed[key] < 3500) { armed[key] = 0; return true; } armed[key] = Date.now(); const old = btn.textContent; btn.textContent = label || 'Click again'; setTimeout(() => { if (btn.isConnected) btn.textContent = old; }, 3500); return false; }
+function arm(key, btn, label) { if (armed[key] && Date.now() - armed[key] < 3500) { armed[key] = 0; return true; } armed[key] = Date.now(); const old = btn.textContent; btn.textContent = label || tapWord() + ' again'; setTimeout(() => { if (btn.isConnected) btn.textContent = old; }, 3500); return false; }
 $('#view').addEventListener('click', e => {
   const t = e.target, ev = curEvent(); if (!ev) return;
-  if (t.id === 'evDel') { if (arm('ev', t, 'Click again to delete everything')) deleteEvent(ev.id); return; }
-  if (t.id === 'mCancel') { SCH.edit = null; render(); return; }
-  if (t.id === 'mClear') { if (arm('clr', t, 'Click again: delete all')) { for (const m of matchesOf(ev.id)) del(`events/${ev.id}/matches/${m.id}`); render(); } return; }
+  if (t.id === 'evDel') { if (arm('ev', t, tapWord() + ' again to delete everything')) deleteEvent(ev.id); return; }
+  if (t.dataset.mf) { SCH.filter = t.dataset.mf; render(); return; }
+  if (t.id === 'mCancel') { SCH.edit = null; SCH.open = false; render(); return; }
+  if (t.id === 'mClear') { if (arm('clr', t, tapWord() + ' again: delete all')) { for (const m of matchesOf(ev.id)) del(`events/${ev.id}/matches/${m.id}`); render(); } return; }
   const ed = t.closest('[data-editm]'); if (ed) { SCH.edit = ed.dataset.editm; if (ui.tab !== 'schedule') setTab('schedule'); else render(); $('#main').scrollTo({ top: 0 }); return; }
-  const dm = t.closest('[data-delm]'); if (dm) { if (arm('dm' + dm.dataset.delm, dm, 'Sure?')) { del(`events/${ev.id}/matches/${dm.dataset.delm}`); render(); } return; }
+  const dm = t.closest('[data-delm]'); if (dm) { if (arm('dm' + dm.dataset.delm, dm, 'Sure?')) { del(`events/${ev.id}/matches/${dm.dataset.delm}`); if (SCH.edit === dm.dataset.delm) SCH.edit = null; render(); } return; }
   const sm = t.closest('[data-scoutm]'); if (sm) { SC.matchId = sm.dataset.scoutm; saveDraft(); setTab('scout'); return; }
   if (t.id === 'bulkGo') {
     const day = $('#bulkDay').value, lines = $('#bulk').value.split(/\r?\n/); let added = 0, skipped = 0;
@@ -799,7 +987,7 @@ function renderScout(ev) {
   const ctr = (k, name, sub, steps) => `<div class="ctr"><div class="nm">${name}${sub ? `<small>${sub}</small>` : ''}</div><div class="ct"><button data-inc="${k}" data-v="-1">−1</button><span class="val" id="v-${k}">${f[k]}</span>${steps.map(s => `<button class="plus" data-inc="${k}" data-v="${s}">+${s}</button>`).join('')}</div></div>`;
   const tog = (k, label) => `<button data-tog="${k}" class="${f[k] ? 'on' : ''}">${label}</button>`;
   $('#view').innerHTML = `
-    <div class="card"><div class="row"><label class="muted" style="font-size:13px">Scout <input id="scName" value="${esc(lsGet('sc.myName') || '')}" placeholder="Your name" maxlength="40" autocomplete="off"></label>
+    <div class="card"><div class="row scpick"><label class="muted" style="font-size:13px">Scout <input id="scName" value="${esc(lsGet('sc.myName') || '')}" placeholder="Your name" maxlength="40" autocomplete="off"></label>
       <label class="muted grow" style="font-size:13px">Match <select id="scMatch" style="width:100%">${ms.map(m => `<option value="${esc(m.id)}">${esc(m.label)}${m.time ? ' · ' + esc(timeLabel(m.time)) : ''}</option>`).join('')}<option value="__practice">Not on the schedule (type the team)</option></select></label></div>
       <div id="scHead" style="margin-top:10px"></div></div>
     <div class="sect"><h2>Auto (first 20 s)</h2>
@@ -828,8 +1016,13 @@ function renderScoutHead() {
     : `<div class="slots">${SLOTS.map(([k, side]) => `<button data-slot="${k}" class="${side === 'red' ? 'r' : 'b'} ${SC.slot === k ? 'on' : ''}">${k}</button>`).join('')}</div>
        <div class="who ${cls}">${t ? esc(t) : '<span class="muted" style="font-size:20px">No team in this spot</span>'}</div>
        ${dup && dup.length ? `<div class="warnbox">Already scouted by ${esc(dup.map(r => r.scout || 'someone').join(', '))}. Saving adds another report.</div>` : ''}`;
+  updPts();
 }
-function updPts() { const e = $('#scPts'); if (e) e.textContent = `≈ ${reportPts(SC.form)} pts`; }
+function updPts() {
+  const e = $('#scPts'); if (!e) return; const pts = `≈ ${reportPts(SC.form)} pts`; if (!MOB()) { e.textContent = pts; return; }
+  const ev = curEvent(), t = ev && scoutTeam(ev); // phones: keep the robot's number in view while scrolling
+  e.innerHTML = `<b class="${SC.matchId === '__practice' ? '' : SC.slot[0] === 'R' ? 'r' : 'b'}">${t ? esc(t) : '–'}</b>${pts}`;
+}
 $('#view').addEventListener('click', e => {
   if (ui.tab !== 'scout') return; const t = e.target.closest('button'); if (!t) return; const f = SC.form, ev = curEvent();
   if (t.dataset.inc) { const k = t.dataset.inc; f[k] = Math.max(0, num(f[k]) + +t.dataset.v); $('#v-' + k).textContent = f[k]; saveDraft(); updPts(); if (navigator.vibrate) navigator.vibrate(8); return; }
@@ -858,7 +1051,7 @@ $('#view').addEventListener('change', e => {
 $('#view').addEventListener('input', e => {
   if (ui.tab !== 'scout') return;
   if (e.target.id === 'scNotes') { SC.form.notes = e.target.value; saveDraft(); }
-  if (e.target.id === 'scManual') { e.target.value = teamNum(e.target.value); SC.manual = e.target.value; saveDraft(); }
+  if (e.target.id === 'scManual') { e.target.value = teamNum(e.target.value); SC.manual = e.target.value; saveDraft(); updPts(); }
 });
 
 /* ============================== TEAMS ============================== */
@@ -871,6 +1064,7 @@ function renderTeams(ev) {
   rows.sort((a, b) => (val(a) - val(b)) * dir || +a.team - +b.team);
   const maxPts = Math.max(1, ...rows.map(s => s.avgPts || 0));
   const nRep = reportsOf(ev.id).length;
+  if (MOB()) { $('#view').innerHTML = teamsMobile(ev, rows, key, dir, maxPts, nRep); return; }
   $('#view').innerHTML = `<div class="row" style="margin-bottom:12px"><h1 style="margin:0">Teams</h1><span class="muted">${rows.length} teams · ${nRep} report${nRep === 1 ? '' : 's'}</span><span class="grow"></span>
     <input id="tq" placeholder="Find a team #" inputmode="numeric" value="${esc(ui.q)}" style="width:150px"><button id="csv">Download CSV</button></div>
     ${rows.length ? `<div class="card scroll" style="padding:0"><table class="stbl"><thead><tr>${COLS.map(([k, n]) => `<th data-sort="${k}" class="${ui.sort === k ? 'on' : ''}">${n}${ui.sort === k ? (dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>
@@ -881,6 +1075,22 @@ function renderTeams(ev) {
     </tbody></table></div><p class="muted" style="font-size:13px">Click a column to sort. Avg pts is estimated from scouting: fuel, auto climb and endgame climb. Fouls and alliance bonuses aren't counted.</p>`
     : '<div class="empty">No teams yet. Add the schedule or scout a match.</div>'}`;
 }
+function teamsMobile(ev, rows, key, dir, maxPts, nRep) {
+  const hk = key === 'team' ? 'avgPts' : key, colName = k => COLS.find(c => c[0] === k)[1];
+  const cell = (s, k) => !s.n ? '–' : k === 'n' ? s.n : k === 'climb' ? climbShort(s.climbBest) : k === 'l2Rate' ? Math.round(s.l2Rate * 100) + '%' : k === 'maxFuel' || k === 'issues' ? s[k] : s[k] == null ? '–' : fmt(s[k]);
+  const mini = ['avgPts', 'avgAuto', 'avgTele', 'climb', 'l2Rate'].filter(k => k !== hk).slice(0, 4);
+  const short = { avgPts: 'Avg pts', avgAuto: 'Auto', avgTele: 'Teleop', climb: 'Climb', l2Rate: 'L2+' };
+  return `<div class="row" style="margin-bottom:10px"><div class="grow"><h1 style="margin:0">Teams</h1><span class="muted" style="font-size:14px">${rows.length} team${rows.length === 1 ? '' : 's'} · ${nRep} report${nRep === 1 ? '' : 's'}</span></div><button id="csv">Download CSV</button></div>
+    <div class="tctl"><input id="tq" placeholder="Find #" aria-label="Find a team number" inputmode="numeric" value="${esc(ui.q)}">
+      <select id="tsort" aria-label="Sort by">${COLS.map(([k, n]) => `<option value="${k}" ${k === key ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <button data-sort="${key}" aria-label="${dir < 0 ? 'Highest first' : 'Lowest first'}. Tap to flip.">${dir < 0 ? '↓' : '↑'}</button></div>
+    ${rows.length ? rows.map((s, i) => `<div class="tm" data-team="${esc(s.team)}"><div class="no">${key === 'team' ? '' : `<i>${i + 1}</i>`}${esc(s.team)}${String(s.team) === String(ev.us) ? ' <small>us</small>' : ''}</div>
+      ${s.n ? `<div class="hd">${cell(s, hk)} <small>${colName(hk).toLowerCase()}</small></div><div class="trk"><i style="width:${Math.round(s.avgPts / maxPts * 100)}%"></i></div>
+      <div class="ms">${mini.map(k => `<span>${cell(s, k)}<small>${short[k]}</small></span>`).join('')}</div>` : '<div class="muted">Not scouted yet</div>'}</div>`).join('')
+    + '<p class="muted" style="font-size:14px">Avg pts is estimated from scouting: fuel, auto climb and endgame climb. Fouls and alliance bonuses aren’t counted. The bar shows avg pts against the best team.</p>'
+    : `<div class="empty">${ui.q ? 'No team matches that number.' : 'No teams yet. Add the schedule or scout a match.'}</div>`}`;
+}
+$('#view').addEventListener('change', e => { if (e.target.id === 'tsort') { ui.sort = e.target.value; ui.sortDir = ui.sort === 'team' ? 1 : -1; render(); } });
 $('#view').addEventListener('click', e => {
   if (ui.tab !== 'teams') return;
   const th = e.target.closest('[data-sort]'); if (th) { const k = th.dataset.sort; if (ui.sort === k) ui.sortDir *= -1; else { ui.sort = k; ui.sortDir = k === 'team' ? 1 : -1; } render(); return; }
@@ -923,7 +1133,7 @@ $('#teamView').addEventListener('click', e => {
 $('#teamView').addEventListener('keydown', e => { if (e.key === 'Escape') { $('#teamView').hidden = true; TV.team = null; } });
 
 /* ============================== PICK LIST ============================== */
-const PK = { drag: null };
+const PK = { drag: null, open: '' };
 function savePick(ev, pk) { put(`events/${ev.id}/meta/picklist`, { order: pk.order, picked: pk.picked, dnp: pk.dnp, notes: pk.notes }); }
 function getPick(ev) { const p = pickOf(ev.id); return { order: (p.order || []).map(String), picked: (p.picked || []).map(String), dnp: (p.dnp || []).map(String), notes: { ...(p.notes || {}) } }; }
 function renderPick(ev) {
@@ -937,6 +1147,21 @@ function renderPick(ev) {
     <div class="pact">${inDnp ? `<button class="sm" data-undnp="${esc(t)}">Move back</button>` : `<button class="sm" data-up="${esc(t)}" aria-label="Move up">↑</button><button class="sm" data-down="${esc(t)}" aria-label="Move down">↓</button>
       <button class="sm ${pk.picked.includes(t) ? 'on' : ''}" data-picked="${esc(t)}">${pk.picked.includes(t) ? 'Picked' : 'Mark picked'}</button><button class="sm" data-dnp="${esc(t)}">Don’t pick</button>`}
       <button class="sm danger" data-prm="${esc(t)}" aria-label="Remove">✕</button></div></div>`; };
+  if (MOB()) {
+    const mrow = (t, i, inDnp) => { const s = st[t] || {}, open = PK.open === t, got = pk.picked.includes(t); return `<div class="prow ${got ? 'picked' : ''}" data-pt="${esc(t)}">
+      <span class="grip" data-grip="${esc(t)}">${inDnp ? '' : '≡'}</span><span class="prank">${inDnp ? '' : i + 1}</span>
+      <div class="pinfo" data-team="${esc(t)}"><span class="ptn">${esc(t)}</span><small>${s.n ? `${fmt(s.avgPts)} pts · climb ${climbShort(s.climbBest)}` : 'Not scouted'}</small>${pk.notes[t] && !open ? `<small class="nt">${esc(pk.notes[t])}</small>` : ''}</div>
+      ${inDnp ? `<button class="sm" data-undnp="${esc(t)}">Move back</button>` : `<button class="sm pk ${got ? 'on' : ''}" data-picked="${esc(t)}" aria-pressed="${got}">${got ? 'Picked' : 'Pick'}</button>`}
+      <button class="more" data-more="${esc(t)}" aria-expanded="${open}" aria-label="More for ${esc(t)}">⋯</button>
+      ${open ? `<div class="pext"><input data-note="${esc(t)}" value="${esc(pk.notes[t] || '')}" placeholder="Note: great defender…" aria-label="Note for ${esc(t)}" maxlength="120">
+        ${inDnp ? '' : `<button data-up="${esc(t)}">↑ Up</button><button data-down="${esc(t)}">↓ Down</button><button data-dnp="${esc(t)}">Don’t pick</button>`}<button class="danger" data-prm="${esc(t)}">Remove</button></div>` : ''}</div>`; };
+    $('#view').innerHTML = `<h1 style="margin-bottom:10px">Pick list</h1>
+      <div class="pctl"><input id="pAdd" placeholder="Add team #" aria-label="Add a team number" inputmode="numeric" enterkeyhint="done" maxlength="5"><button id="pAddBtn">Add</button></div>
+      <div class="pctl two">${missing.length ? `<button id="pAddAll">Add ${missing.length} unranked</button>` : ''}${pk.order.length > 1 ? '<button id="pSort">Sort by avg pts</button>' : ''}</div>
+      ${pk.order.length ? `<p class="muted" style="font-size:14px;margin:0 0 10px">Drag ≡ to rank. Tap <b>Pick</b> when a team gets taken. Have one person edit at a time.</p><div class="plist" id="plist">${pk.order.map((t, i) => mrow(t, i, false)).join('')}</div>` : '<div class="empty">The list is empty. Add teams one at a time, or add every team at once.</div>'}
+      ${pk.dnp.length ? `<h2 style="margin-top:22px">Don’t pick</h2><div class="plist">${pk.dnp.map(t => mrow(t, 0, true)).join('')}</div>` : ''}`;
+    return;
+  }
   $('#view').innerHTML = `<div class="row" style="margin-bottom:10px"><h1 style="margin:0">Pick list</h1><span class="grow"></span>
       <input id="pAdd" placeholder="Add team #" inputmode="numeric" maxlength="5" style="width:130px"><button id="pAddBtn">Add</button>
       ${missing.length ? `<button id="pAddAll">Add ${missing.length} unranked team${missing.length === 1 ? '' : 's'}</button>` : ''}<button id="pSort">Sort by avg pts</button></div>
@@ -948,9 +1173,10 @@ $('#view').addEventListener('click', e => {
   if (ui.tab !== 'pick') return; const ev = curEvent(), pk = getPick(ev), t = e.target.closest('button'); if (!t) return;
   const move = (team, d) => { const i = pk.order.indexOf(team), j = i + d; if (i < 0 || j < 0 || j >= pk.order.length) return; [pk.order[i], pk.order[j]] = [pk.order[j], pk.order[i]]; };
   const ds = t.dataset;
+  if (ds.more) { PK.open = PK.open === ds.more ? '' : ds.more; render(); return; }
   if (t.id === 'pAddBtn') { const n = teamNum($('#pAdd').value); if (!n) return; if (pk.order.includes(n) || pk.dnp.includes(n)) { toast(`${n} is already on the list.`); return; } pk.order.push(n); }
   else if (t.id === 'pAddAll') { const st = statsFor(ev.id); eventTeams(ev.id).filter(x => !pk.order.includes(x) && !pk.dnp.includes(x) && x !== String(ev.us)).sort((a, b) => (st[b]?.avgPts ?? -1) - (st[a]?.avgPts ?? -1)).forEach(x => pk.order.push(x)); }
-  else if (t.id === 'pSort') { if (!arm('ps', t, 'Click again to re-sort the whole list')) return; const st = statsFor(ev.id); pk.order.sort((a, b) => (st[b]?.avgPts ?? -1) - (st[a]?.avgPts ?? -1)); }
+  else if (t.id === 'pSort') { if (!arm('ps', t, tapWord() + ' again to re-sort the whole list')) return; const st = statsFor(ev.id); pk.order.sort((a, b) => (st[b]?.avgPts ?? -1) - (st[a]?.avgPts ?? -1)); }
   else if (ds.up) move(ds.up, -1);
   else if (ds.down) move(ds.down, 1);
   else if (ds.picked) { const x = ds.picked; pk.picked = pk.picked.includes(x) ? pk.picked.filter(y => y !== x) : [...pk.picked, x]; }
@@ -989,6 +1215,36 @@ function endDrag() {
 }
 $('#view').addEventListener('pointerup', endDrag);
 $('#view').addEventListener('pointercancel', endDrag);
+
+/* ============================== phones ============================== */
+addEventListener('layoutswitch', () => { renderTeamBtn(); render(); });
+$('#sync').addEventListener('click', () => { if (MOB()) toast($('#sync span').textContent + '. ' + $('#sync').title); });
+/* hide the tab bar while the on-screen keyboard is up */
+{
+  let kbT; const typing = el => el && el.matches && el.matches('textarea,input:not([type=checkbox]):not([type=date]):not([type=datetime-local])') && matchMedia('(pointer:coarse)').matches;
+  document.addEventListener('focusin', e => { if (typing(e.target)) { clearTimeout(kbT); document.documentElement.classList.add('kb'); } });
+  // wait a moment before bringing it back, so nothing moves under a finger that is mid-tap
+  document.addEventListener('focusout', () => { clearTimeout(kbT); kbT = setTimeout(() => { if (!typing(document.activeElement)) document.documentElement.classList.remove('kb'); }, 250); });
+}
+/* sheets: the phone's Back button or a swipe down closes them */
+{
+  const sheets = ['#teamModal', '#evModal', '#teamView'].map($); let inHist = false;
+  const closeAll = () => { sheets.forEach(s => { s.hidden = true; }); TV.team = null; };
+  const ob = new MutationObserver(() => {
+    const open = sheets.some(s => !s.hidden);
+    if (open && !inHist && MOB()) { try { history.pushState({ sheet: 1 }, ''); inHist = true; } catch (e) {} }
+    else if (!open && inHist) { inHist = false; history.back(); }
+  });
+  sheets.forEach(s => ob.observe(s, { attributes: true, attributeFilter: ['hidden'] }));
+  addEventListener('popstate', () => { if (inHist) { inHist = false; closeAll(); } });
+  for (const s of sheets) {
+    const box = s.firstElementChild; let y0 = null, dy = 0;
+    const end = close => { if (y0 === null) return; y0 = null; box.style.transform = ''; if (close && dy > 90) closeAll(); dy = 0; };
+    box.addEventListener('touchstart', e => { y0 = MOB() && e.touches.length === 1 && box.scrollTop <= 0 && !e.target.closest('input,textarea,select') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+    box.addEventListener('touchmove', e => { if (y0 === null) return; dy = e.touches[0].clientY - y0; if (dy <= 0) { box.style.transform = ''; return; } if (e.cancelable) e.preventDefault(); box.style.transform = `translateY(${dy}px)`; }, { passive: false });
+    box.addEventListener('touchend', () => end(true)); box.addEventListener('touchcancel', () => end(false));
+  }
+}
 
 /* ============================== boot ============================== */
 loadStore();
