@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FRC Scout</title>
+<meta name="claude:search" content="A scouting, pick list and match schedule app for an FRC robotics team at competitions. Scouts tap counters for each robot during a match, the app averages every team's scoring and climbing, the drive team sees a countdown to their next match with partners and opponents, and strategy builds a ranked pick list for alliance selection. Teams join with a 4-digit code and can create competitions.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f141c);--panel:light-dark(#f3f5f8,#161c26);--panel2:light-dark(#e8ecf2,#1d2532);--field:light-dark(#ffffff,#0f141c);
+--line:light-dark(#d8dee8,#2a3445);--text:light-dark(#141a24,#e6ebf2);--muted:light-dark(#5b687b,#94a1b5);
+--accent:light-dark(#1f5fd6,#5b9cff);--selBg:light-dark(#e5eeff,#1a2b47);--selLine:light-dark(#9dbdf5,#2f5491);
+--red:light-dark(#d32f3f,#ff6170);--redBg:light-dark(#fdeced,#3a1d22);--blue:light-dark(#1f5fd6,#5b9cff);--blueBg:light-dark(#e7effd,#1a2840);
+--ok:light-dark(#157a49,#46d18a);--warn:light-dark(#9a6200,#ffb547);--danger:light-dark(#c8243a,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+@supports(height:100dvh){body{height:100dvh}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+button:hover{border-color:var(--selLine)}
+button:disabled{opacity:.4;cursor:default}
+button.primary,button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger:hover{border-color:var(--danger);color:var(--danger)}
+button.sm{padding:3px 9px;font-size:13px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+[hidden]{display:none!important}
+.muted{color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grow{flex:1}
+.scroll{overflow-x:auto}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+@media(pointer:coarse){button{min-height:42px}button.sm{min-height:34px}input,select,textarea{font-size:16px}}
+</style>
+</head>
+<body>
+
+<style>
+#top{display:flex;align-items:center;gap:10px;padding:0 14px;height:54px;flex:none;background:var(--panel);border-bottom:1px solid var(--line)}
+#top b.brand{font-size:17px;white-space:nowrap}
+#evSel{max-width:240px}
+.pill{font-size:13px;padding:4px 8px;display:inline-flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:#8a96a8}
+.pill.ok i{background:#46d18a}.pill.busy i{background:#ffb547}.pill.bad i{background:#ff5b6b}
+#tabs{display:flex;gap:4px;padding:8px 14px;border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+#tabs button{background:none;border-color:transparent;font-weight:500;color:var(--muted)}
+#tabs button.on{background:var(--selBg);border-color:var(--selLine);color:var(--text)}
+main{flex:1;overflow:auto}
+.wrap{max-width:1150px;margin:0 auto;padding:18px clamp(12px,3vw,26px) 60px}
+h1{font-size:24px;margin:0 0 4px}
+h2{font-size:18px;margin:0 0 8px}
+h3{font-size:14px;margin:0 0 6px;color:var(--muted);font-weight:600}
+.card{border:1px solid var(--line);border-radius:8px;padding:14px;background:var(--bg);margin-bottom:14px}
+.empty{border:1px dashed var(--line);border-radius:8px;padding:30px 18px;text-align:center;color:var(--muted)}
+.empty h2{color:var(--text)}
+@media(max-width:640px){#top .brand{display:none}.pill span{display:none}#evSel{max-width:150px}}
+</style>
+<div id="top">
+  <b class="brand">FRC Scout</b>
+  <select id="evSel" aria-label="Competition"></select>
+  <div class="grow"></div>
+  <button id="teamBtn" class="primary">Join team</button>
+  <span id="sync" class="pill"><i></i><span>Saved on this device</span></span>
+</div>
+<nav id="tabs">
+  <button data-tab="next">Next match</button>
+  <button data-tab="schedule">Schedule</button>
+  <button data-tab="scout">Scout</button>
+  <button data-tab="teams">Teams</button>
+  <button data-tab="pick">Pick list</button>
+</nav>
+
+<style>
+/* next match */
+.nm-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;border-radius:10px;padding:18px;margin-bottom:14px;border:2px solid var(--line)}
+.nm-hero.red{background:var(--redBg);border-color:var(--red)}
+.nm-hero.blue{background:var(--blueBg);border-color:var(--blue)}
+.nm-hero .lbl{font-size:14px;color:var(--muted)}
+.nm-hero .big{font-size:clamp(30px,6vw,46px);font-weight:700;line-height:1.05}
+#countdown{font:700 clamp(36px,8vw,64px)/1 ui-monospace,Consolas,monospace;text-align:right}
+.queue{background:var(--danger);color:#fff;border-radius:8px;padding:10px 14px;font-weight:700;font-size:18px;margin-bottom:14px}
+.alli{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.tcard{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:var(--bg)}
+.tcard:hover{border-color:var(--selLine)}
+.tcard b{font-size:20px}
+.tcard .st{font-size:13px;color:var(--muted);text-align:right}
+.tcard.us{border-width:2px;border-color:#f5b700}
+.side-red h3{color:var(--red)}.side-blue h3{color:var(--blue)}
+.check label{display:flex;gap:10px;align-items:center;padding:7px 0;font-size:16px}
+.check input{width:22px;height:22px}
+.delay{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.mlist{width:100%;border-collapse:collapse}
+.mlist td,.mlist th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:14px;white-space:nowrap}
+.mlist th{color:var(--muted);font-weight:600;font-size:12px}
+.mlist .r{color:var(--red)}.mlist .b{color:var(--blue)}
+.mlist .me{font-weight:800;text-decoration:underline}
+.mlist .done{opacity:.55}
+.tn{display:inline-block;min-width:44px}
+.tn.sc::after{content:" ✓";color:var(--ok);font-size:11px}
+@media(max-width:640px){.nm-hero{grid-template-columns:1fr}#countdown{text-align:left}}
+</style>
+<style>
+/* schedule */
+.mform{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;align-items:end}
+.mform label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.mform input{color:var(--text)}
+.mform .r input{border-color:light-dark(#f0b4ba,#6b2d35)}
+.mform .b input{border-color:light-dark(#b4c9f0,#2d466b)}
+textarea{width:100%;min-height:110px;font:13px ui-monospace,Consolas,monospace}
+details summary{cursor:pointer;font-weight:600;padding:4px 0}
+.evform{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.evform label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.evform input{color:var(--text)}
+</style>
+<style>
+/* scout */
+.slots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.slots button{font-weight:700;padding:10px 0}
+.slots button.r{color:var(--red);border-color:light-dark(#f0b4ba,#6b2d35)}
+.slots button.b{color:var(--blue);border-color:light-dark(#b4c9f0,#2d466b)}
+.slots button.r.on{background:var(--red);color:#fff;border-color:var(--red)}
+.slots button.b.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.who{font-size:clamp(34px,7vw,52px);font-weight:800;text-align:center;padding:6px 0}
+.who.r{color:var(--red)}.who.b{color:var(--blue)}
+.sect{border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
+.sect>h2{font-size:16px}
+.ctr{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ctr:last-child{border-bottom:none}
+.ctr .nm{font-weight:600}
+.ctr .nm small{display:block;color:var(--muted);font-weight:400}
+.ctr .ct{display:flex;align-items:center;gap:6px}
+.ctr .val{font:700 26px ui-monospace,Consolas,monospace;min-width:52px;text-align:center}
+.ctr .ct button{min-width:52px;min-height:48px;font-size:17px;font-weight:700}
+.ctr .ct button.plus{background:var(--selBg);border-color:var(--selLine)}
+.opts{display:flex;gap:6px;flex-wrap:wrap}
+.opts button{min-height:46px;min-width:64px}
+.toggle{display:flex;gap:6px;flex-wrap:wrap}
+.toggle button{min-height:46px}
+.submitbar{position:sticky;bottom:0;background:var(--bg);padding:10px 0;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.submitbar button.primary{flex:1;font-size:18px;padding:12px;min-height:52px}
+.warnbox{background:light-dark(#fff4d6,#3a3218);color:light-dark(#6b4b00,#ffd27a);border-radius:6px;padding:8px 10px;font-size:14px;margin:8px 0}
+</style>
+<style>
+/* teams + pick */
+.stbl{width:100%;border-collapse:collapse}
+.stbl th,.stbl td{padding:8px;border-bottom:1px solid var(--line);text-align:right;font-size:14px;white-space:nowrap}
+.stbl th{color:var(--muted);font-weight:600;font-size:12px;cursor:pointer;user-select:none}
+.stbl th.on{color:var(--text)}
+.stbl th:first-child,.stbl td:first-child{text-align:left}
+.stbl tbody tr{cursor:pointer}
+.stbl tbody tr:hover{background:var(--panel)}
+.stbl td b{font-size:16px}
+.bar{display:inline-block;height:6px;border-radius:3px;background:var(--accent);vertical-align:middle;margin-left:6px}
+.plist{display:flex;flex-direction:column;gap:6px}
+.prow{display:grid;grid-template-columns:28px 34px 70px minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg)}
+.prow.picked{opacity:.45}
+.prow.picked .ptn{text-decoration:line-through}
+.prow.drop{box-shadow:0 -3px 0 var(--accent)}
+.prow.dropA{box-shadow:0 3px 0 var(--accent)}
+.prow.dragging{opacity:.4}
+.grip{cursor:grab;color:var(--muted);font-size:18px;text-align:center;touch-action:none;padding:6px 0;user-select:none}
+.prank{font-weight:700;color:var(--muted);text-align:right}
+.ptn{font-size:20px;font-weight:800;cursor:pointer}
+.pinfo{display:flex;flex-direction:column;gap:3px}
+.pinfo small{color:var(--muted)}
+.pinfo input{padding:4px 7px;font-size:13px}
+.pact{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:640px){.prow{grid-template-columns:24px 28px 56px minmax(0,1fr)}.pact{grid-column:1/-1;justify-content:flex-start}}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(5,10,20,.55);display:grid;place-items:center;z-index:40;padding:14px}
+.mbox{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:20px;width:min(640px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.mbox h2{font-size:20px;margin:0}
+.mbox h3{margin:8px 0 0}
+.mbox p{margin:0;color:var(--muted)}
+.trow{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.trow.cur{border-color:var(--accent);background:var(--selBg)}
+.trow .tnm{flex:1;display:flex;flex-direction:column}
+.trow .tnm small{color:var(--muted);font-size:12px}
+.tlist{display:flex;flex-direction:column;gap:6px}
+.tjoin input{width:90px;text-align:center;letter-spacing:3px}
+.tjoin input::placeholder,#tCode::placeholder{letter-spacing:normal}
+.tnew{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tnew input{flex:1 1 150px}
+.terr{color:var(--danger);font-size:14px}
+.tmsg{background:var(--selBg);border-radius:6px;padding:8px 10px;font-size:14px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.kv div{background:var(--panel);border-radius:6px;padding:8px 10px}
+.kv b{display:block;font-size:20px}
+.kv span{font-size:12px;color:var(--muted)}
+.rep{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
+.rep:last-child{border-bottom:none}
+</style>
+
+<main id="main"><div class="wrap" id="view"></div></main>
+
+<div id="teamModal" class="modal" hidden><div class="mbox" id="teamBox" role="dialog" aria-label="Teams"></div></div>
+<div id="evModal" class="modal" hidden><div class="mbox" role="dialog" aria-labelledby="evTitle">
+  <h2 id="evTitle">New competition</h2>
+  <p>Make one for each event you go to. Everyone in your team will see it.</p>
+  <form id="evForm" class="evform">
+    <label>Competition name<input id="evName" placeholder="e.g. Greater Kansas City Regional" maxlength="60" required autocomplete="off"></label>
+    <label>Our team number<input id="evUs" inputmode="numeric" placeholder="e.g. 1234" maxlength="5" autocomplete="off"></label>
+    <label>First day<input id="evStart" type="date"></label>
+    <label>Last day<input id="evEnd" type="date"></label>
+    <label>Queue reminder (minutes before)<input id="evQueue" type="number" min="0" max="60" value="20"></label>
+  </form>
+  <div class="terr" id="evErr"></div>
+  <div class="row"><span class="grow"></span><button id="evCancel">Cancel</button><button id="evSave" class="primary">Create competition</button></div>
+</div></div>
+<div id="teamView" class="modal" hidden><div class="mbox" id="tvBox" role="dialog" aria-label="Team details"></div></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+{
+/* ============================== helpers ============================== */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (v, d = 0) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = (n, d = 1) => Number.isFinite(+n) ? (+n).toFixed(d) : '–';
+const clone = o => JSON.parse(JSON.stringify(o));
+const teamNum = v => String(v ?? '').replace(/\D/g, '').slice(0, 5);
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+let toastT;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const localDT = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const timeLabel = ms => ms ? new Date(ms).toLocaleTimeString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : 'no time';
+
+/* REBUILT 2026 point values (official cheat sheet) */
+const PTS = { autoFuel: 1, autoL1: 15, fuel: 1, climb: { none: 0, L1: 10, L2: 20, L3: 30, fail: 0 } };
+const CLIMBS = [['none', 'None'], ['fail', 'Tried, failed'], ['L1', 'Level 1'], ['L2', 'Level 2'], ['L3', 'Level 3']];
+const CLIMB_RANK = { none: 0, fail: 0, L1: 1, L2: 2, L3: 3 };
+const SLOTS = [['R1', 'red', 0], ['R2', 'red', 1], ['R3', 'red', 2], ['B1', 'blue', 0], ['B2', 'blue', 1], ['B3', 'blue', 2]];
+const DEFAULT_CHECK = ['Fresh battery in (and logged)', 'Bumpers are the right color', 'Latest code deployed', 'Auto selected on the dashboard', 'Drive team knows the plan'];
+function reportPts(r) { return num(r.autoFuel) * PTS.autoFuel + (r.autoClimb ? PTS.autoL1 : 0) + num(r.teleFuel) * PTS.fuel + (PTS.climb[r.climb] || 0); }
+
+/* ============================== spaces (teams) ============================== */
+let TEAM = lsGet('sc.team') || '';
+const joinedTeams = () => { try { const j = JSON.parse(lsGet('sc.teams.joined') || '[]'); return Array.isArray(j) ? j : []; } catch (e) { return []; } };
+const mineTeams = () => { try { const j = JSON.parse(lsGet('sc.teams.mine') || '[]'); return Array.isArray(j) ? j : []; } catch (e) { return []; } };
+if (TEAM && !joinedTeams().includes(TEAM)) TEAM = '';
+const nsKey = k => TEAM ? k + '@' + TEAM : k;
+const P_ = p => TEAM ? `teams/${TEAM}/${p}` : p;
+
+/* ============================== local store ============================== */
+let ST = {};
+function loadStore() { ST = {}; try { ST = JSON.parse(lsGet(nsKey('sc.store')) || '{}') || {}; } catch (e) { ST = {}; } }
+let cacheT; function cacheSoon() { clearTimeout(cacheT); cacheT = setTimeout(() => lsSet(nsKey('sc.store'), JSON.stringify(ST)), 250); }
+const isEventKey = k => /^events\/[^/]+$/.test(k);
+const events = () => Object.keys(ST).filter(isEventKey).map(k => ST[k]).sort((a, b) => (b.start || '').localeCompare(a.start || '') || (b.created || 0) - (a.created || 0));
+const childDocs = coll => { const pre = coll + '/', out = []; for (const k in ST) if (k.startsWith(pre) && !k.slice(pre.length).includes('/')) out.push(ST[k]); return out; };
+const matchesOf = eid => childDocs(`events/${eid}/matches`).sort((a, b) => (a.time || 9e15) - (b.time || 9e15) || matchOrder(a.label) - matchOrder(b.label));
+const reportsOf = eid => childDocs(`events/${eid}/reports`);
+const pickOf = eid => ST[`events/${eid}/meta/picklist`] || { order: [], picked: [], dnp: [], notes: {} };
+function matchOrder(l) { const m = /^\s*([A-Za-z]*)\s*(\d+)/.exec(l || ''); if (!m) return 1e9; const t = (m[1] || 'Q').toUpperCase(); return ({ P: 0, Q: 1e4, SF: 2e4, F: 3e4 }[t] ?? 1e4) + +m[2]; }
+function put(path, obj) { obj.updated = Date.now(); ST[path] = obj; cacheSoon(); queueWrite(path); }
+function del(path) { delete ST[path]; cacheSoon(); queueWrite(path); }
+
+/* ============================== sync ============================== */
+const SYNC = { db: null, dirty: new Set(), ver: {}, inflight: new Set(), ready: {}, subs: {}, timer: null, failed: false, readOnly: false, slow: false, started: false };
+function readDirty() { try { return JSON.parse(lsGet(nsKey('sc.dirty')) || '[]'); } catch (e) { return []; } }
+readDirty().forEach(k => SYNC.dirty.add(k));
+const persistDirty = () => lsSet(nsKey('sc.dirty'), JSON.stringify([...SYNC.dirty]));
+const collOf = p => p.split('/').slice(0, -1).join('/');
+const isReady = p => SYNC.ready[p] || SYNC.ready[collOf(p)];
+function queueWrite(p) { SYNC.dirty.add(p); SYNC.ver[p] = (SYNC.ver[p] || 0) + 1; persistDirty(); setSync(); clearTimeout(SYNC.timer); SYNC.timer = setTimeout(flush, 400); }
+async function flush() {
+  if (!SYNC.db || SYNC.failed || SYNC.readOnly) return;
+  const space = TEAM;
+  for (const p of [...SYNC.dirty]) {
+    if (TEAM !== space) return;
+    if (!isReady(p) || SYNC.inflight.has(p)) continue;
+    SYNC.inflight.add(p); const v = SYNC.ver[p] || 0;
+    try {
+      const o = ST[p], ref = SYNC.db.doc(P_(p));
+      if (o) await ref.set(JSON.parse(JSON.stringify(o))); else await ref.delete();
+      if (TEAM !== space) return;
+      if ((SYNC.ver[p] || 0) === v) SYNC.dirty.delete(p);
+    } catch (e) {
+      const c = e && e.code;
+      if (c === 'invalid_argument') { SYNC.readOnly = true; toast('You can look, but only teammates with edit access can save here.'); }
+      else if (c === 'quota_exceeded') toast('The shared database is full. Delete an old competition to make room.');
+      else if (c === 'revoked' || c === 'not_granted') SYNC.failed = true;
+      else setTimeout(flush, 3000);
+    } finally { SYNC.inflight.delete(p); }
+  }
+  persistDirty(); setSync();
+  if ([...SYNC.dirty].some(p => isReady(p) && !SYNC.inflight.has(p)) && !SYNC.failed && !SYNC.readOnly) { clearTimeout(SYNC.timer); SYNC.timer = setTimeout(flush, 800); }
+}
+function setSync() {
+  const el = $('#sync'), t = el.querySelector('span'); let cls = '', txt, tip;
+  if (!SYNC.db) { txt = 'Saved on this device'; tip = 'Open the published link to share data with your team.'; }
+  else if (SYNC.failed) { cls = 'bad'; txt = 'Sync stopped'; tip = 'Your entries stay on this device.'; }
+  else if (SYNC.readOnly) { cls = 'busy'; txt = 'View only'; tip = 'Ask the owner for edit access to save.'; }
+  else if (!SYNC.ready.events) { cls = SYNC.slow ? 'bad' : 'busy'; txt = SYNC.slow ? "Can't reach sync" : 'Connecting…'; tip = 'Entries are kept and sync once connected.'; }
+  else if (SYNC.dirty.size) { cls = 'busy'; txt = `Saving ${SYNC.dirty.size}…`; tip = 'Uploading to your team.'; }
+  else { cls = 'ok'; txt = 'Synced'; tip = 'Everyone on your team sees the same data.'; }
+  el.className = 'pill ' + cls; t.textContent = txt; el.title = tip;
+}
+function onSubErr(e) { if (e && ['revoked', 'not_granted', 'unavailable'].includes(e.code)) { SYNC.failed = true; setSync(); } }
+function applyColl(rel, snap) {
+  const def = !snap.metadata.fromCache, firstDef = def && !SYNC.ready[rel], seen = new Set(); let changed = false;
+  for (const d of snap.docs) {
+    if (!d.exists) continue;
+    const p = rel + '/' + d.id, data = d.data(); seen.add(p);
+    if (SYNC.dirty.has(p)) { if (firstDef && ST[p] && (data.updated || 0) > (ST[p].updated || 0)) SYNC.dirty.delete(p); else continue; }
+    if (ST[p] && ST[p].updated === data.updated) continue;
+    const o = clone(data); o.id = d.id; ST[p] = o; changed = true;
+  }
+  if (def) for (const k of Object.keys(ST)) if (k.startsWith(rel + '/') && !k.slice(rel.length + 1).includes('/') && !seen.has(k) && !SYNC.dirty.has(k)) { delete ST[k]; changed = true; }
+  if (def && !SYNC.ready[rel]) { SYNC.ready[rel] = true; setSync(); flush(); }
+  if (changed) { cacheSoon(); onData(rel); }
+}
+function applyDoc(rel, snap) {
+  const def = !snap.metadata.fromCache, firstDef = def && !SYNC.ready[rel];
+  if (snap.exists) {
+    const data = snap.data(); let take = !SYNC.dirty.has(rel);
+    if (!take && firstDef && (data.updated || 0) > ((ST[rel] || {}).updated || 0)) { take = true; SYNC.dirty.delete(rel); }
+    if (take && (!ST[rel] || ST[rel].updated !== data.updated)) { ST[rel] = clone(data); cacheSoon(); onData(rel); }
+  }
+  if (def && !SYNC.ready[rel]) { SYNC.ready[rel] = true; setSync(); flush(); }
+}
+function sub(key, fn) { if (SYNC.subs[key]) return; try { SYNC.subs[key] = fn(); } catch (e) { SYNC.failed = true; setSync(); } }
+function unsubAll() { for (const k in SYNC.subs) { try { SYNC.subs[k](); } catch (e) {} } SYNC.subs = {}; }
+function subscribeSpace() {
+  const db = SYNC.db;
+  clearTimeout(SYNC.slowT); SYNC.slowT = setTimeout(() => { if (!SYNC.ready.events) { SYNC.slow = true; setSync(); } }, 10000);
+  sub('events', () => db.collection(P_('events')).onSnapshot(s => { applyColl('events', s); subEvents(); }, onSubErr));
+  subEvents();
+}
+function subEvents() {
+  if (!SYNC.db) return; const db = SYNC.db;
+  for (const ev of events()) {
+    const id = ev.id, m = `events/${id}/matches`, r = `events/${id}/reports`, pk = `events/${id}/meta/picklist`;
+    sub(m, () => db.collection(P_(m)).onSnapshot(s => applyColl(m, s), onSubErr));
+    sub(r, () => db.collection(P_(r)).onSnapshot(s => applyColl(r, s), onSubErr));
+    sub(pk, () => db.doc(P_(pk)).onSnapshot(s => applyDoc(pk, s), onSubErr));
+  }
+}
+async function initSync() {
+  const c = self.claude; if (!c || typeof c.use !== 'function') { setSync(); return; }
+  let db = null; try { db = await c.use('db'); } catch (e) {} if (!db) { setSync(); return; }
+  SYNC.db = db; setSync(); subscribeTeams(); subscribeSpace();
+}
+let renderT;
+function onData(rel) {
+  clearTimeout(renderT);
+  renderT = setTimeout(() => {
+    renderEvSel();
+    const ae = document.activeElement, typing = ae && ae.matches && ae.matches('#view input, #view textarea, #view select');
+    if (ui.tab === 'scout') { if (!typing) renderScoutHead(); }
+    else if (!typing && !PK.drag) render();
+    if (!$('#teamView').hidden && TV.team) renderTeamView();
+  }, 60);
+}
+
+/* ============================== teams with codes ============================== */
+let TEAMS = (() => { try { return JSON.parse(lsGet('sc.teams.cache') || '{}') || {}; } catch (e) { return {}; } })();
+const cacheTeams = () => lsSet('sc.teams.cache', JSON.stringify(TEAMS));
+const teamLabel = () => TEAM ? (TEAMS[TEAM]?.name || 'Team') : 'No team';
+function codeHash(salt, code) {
+  let h = 2166136261 >>> 0; const s = salt + ':' + code;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  for (let r = 0; r < 4000; r++) { h ^= r; h = Math.imul(h, 16777619) >>> 0; h ^= h >>> 13; }
+  return h.toString(16);
+}
+function subscribeTeams() {
+  try {
+    SYNC.db.collection('teams').onSnapshot(snap => {
+      const m = {};
+      for (const d of snap.docs) if (d.exists) { const v = d.data(); if (v && typeof v.name === 'string' && typeof v.hash === 'string') m[d.id] = { id: d.id, name: v.name.slice(0, 40), salt: String(v.salt || ''), hash: v.hash, creator: typeof v.creator === 'string' ? v.creator.slice(0, 40) : '', created: v.created || 0, updated: v.updated || 0 }; }
+      if (!snap.metadata.fromCache) { for (const [id, t] of Object.entries(TEAMS)) if (t._pending && !m[id]) m[id] = t; TEAMS = m; } else Object.assign(TEAMS, m);
+      cacheTeams(); renderTeamBtn(); if (!$('#teamModal').hidden) renderTeamModal();
+    }, () => {});
+  } catch (e) {}
+}
+function renderTeamBtn() { const b = $('#teamBtn'); b.textContent = TEAM ? 'Team: ' + teamLabel() : 'Join team'; b.classList.toggle('primary', !TEAM); }
+const TM = { mode: null, delArmed: 0, fails: 0, until: 0 };
+function renderTeamModal(msg) {
+  const joined = joinedTeams().filter(id => TEAMS[id] || id === TEAM);
+  const others = Object.values(TEAMS).filter(t => !joined.includes(t.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const by = id => TEAMS[id]?.creator ? 'Made by ' + TEAMS[id].creator : '';
+  const row = (id, name, sub) => {
+    const cur = (id || '') === TEAM, admin = cur && id && mineTeams().includes(id);
+    return `<div class="trow ${cur ? 'cur' : ''}"><div class="tnm"><b>${esc(name)}${cur ? ' <span class="muted" style="font-weight:400">(you’re here)</span>' : ''}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
+      ${admin ? `<button class="sm" data-tcode>Change code</button><button class="sm danger" data-tdel>${TM.delArmed && Date.now() - TM.delArmed < 4000 ? 'Click again to delete' : 'Delete team'}</button>` : ''}
+      ${cur ? '' : `<button class="sm" data-topen="${id}">Open</button>`}${id ? `<button class="sm" data-tleave="${id}" title="Removes this team from this device">Forget</button>` : ''}</div>`;
+  };
+  const locked = Date.now() < TM.until;
+  $('#teamBox').innerHTML = `<h2>Teams</h2><p>Each team has its own competitions, schedule, scouting and pick list. Join once and this device remembers it.</p>
+    ${msg ? `<div class="tmsg">${esc(msg)}</div>` : ''}
+    <label class="row"><span class="muted" style="font-size:13px">Your name</span><input id="myName" class="grow" maxlength="40" placeholder="Shown on your scouting reports" value="${esc(lsGet('sc.myName') || '')}" autocomplete="off"></label>
+    <h3>On this device</h3><div class="tlist">${row('', 'No team', 'Open space anyone with the link can see')}${joined.map(id => row(id, TEAMS[id]?.name || 'Team', by(id))).join('')}</div>
+    ${TM.mode === 'code' ? `<form id="tCodeForm" class="tnew"><input id="tNewCode" inputmode="numeric" maxlength="4" placeholder="New 4-digit code" autocomplete="off"><button class="primary">Save new code</button><button type="button" id="tCodeCancel">Cancel</button></form>` : ''}
+    <h3>Join a team</h3>
+    ${others.length ? `<div class="tlist">${others.map(t => `<form class="trow tjoin" data-tid="${t.id}"><div class="tnm"><b>${esc(t.name)}</b>${t.creator ? `<small>Made by ${esc(t.creator)}</small>` : ''}</div><input inputmode="numeric" maxlength="4" placeholder="Code" aria-label="Code for ${esc(t.name)}" autocomplete="off" ${locked ? 'disabled' : ''}><button class="sm" ${locked ? 'disabled' : ''}>Join</button></form>`).join('')}</div>` : '<p>No other teams yet.</p>'}
+    <div class="terr" id="tErr">${locked ? 'Too many wrong codes. Wait 30 seconds.' : ''}</div>
+    <h3>Make a new team</h3>
+    <form id="tNew" class="tnew"><input id="tName" placeholder="Team name, e.g. 1234 Scouting" maxlength="40" autocomplete="off"><input id="tCode" inputmode="numeric" maxlength="4" placeholder="Code (4 digits)" autocomplete="off" style="flex:0 1 140px"><button class="primary">Create team</button></form>
+    <p style="font-size:12px">The code keeps teams apart in the app, but it isn’t strong security.</p>
+    <div class="row"><span class="grow"></span><button id="tClose">Close</button></div>`;
+}
+const teamErr = m => { const e = $('#tErr'); if (e) e.textContent = m; };
+async function switchSpace(id) {
+  clearTimeout(SYNC.timer); if (SYNC.db && SYNC.dirty.size && !SYNC.failed) { try { await flush(); } catch (e) {} }
+  unsubAll();
+  TEAM = id || ''; lsSet('sc.team', TEAM);
+  if (TEAM && !joinedTeams().includes(TEAM)) lsSet('sc.teams.joined', JSON.stringify([...joinedTeams(), TEAM]));
+  loadStore(); SYNC.dirty = new Set(readDirty()); SYNC.ver = {}; SYNC.ready = {}; SYNC.readOnly = false; SYNC.slow = false;
+  ui.event = lsGet(nsKey('sc.event')) || ''; fixEvent();
+  if (SYNC.db && !SYNC.failed) subscribeSpace();
+  setSync(); renderTeamBtn(); renderEvSel(); render();
+  if (SYNC.dirty.size) { clearTimeout(SYNC.timer); SYNC.timer = setTimeout(flush, 600); }
+}
+async function deleteTeam() {
+  const id = TEAM, t = TEAMS[id]; if (!id || !t) return;
+  if (SYNC.db) {
+    for (const k of Object.keys(ST)) { try { await SYNC.db.doc(`teams/${id}/${k}`).delete(); } catch (e) {} }
+    try { await SYNC.db.doc('teams/' + id).delete(); } catch (e) { toast('Couldn’t delete the team online.'); return; }
+  }
+  delete TEAMS[id]; cacheTeams();
+  lsSet('sc.teams.joined', JSON.stringify(joinedTeams().filter(x => x !== id)));
+  lsSet('sc.teams.mine', JSON.stringify(mineTeams().filter(x => x !== id)));
+  SYNC.dirty.clear(); persistDirty(); await switchSpace(''); renderTeamModal(`Deleted team “${t.name}”.`);
+}
+$('#teamBtn').onclick = () => { $('#teamModal').hidden = false; renderTeamModal(); };
+$('#teamModal').addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target;
+  if (f.id === 'tNew') {
+    const name = $('#tName').value.trim(), code = $('#tCode').value.trim(), by = ($('#myName').value || lsGet('sc.myName') || '').trim();
+    if (!name) return teamErr('Give the team a name.');
+    if (!/^\d{4}$/.test(code)) return teamErr('The code needs to be exactly 4 digits.');
+    if (!by) return teamErr('Put your name in at the top so people know who made the team.');
+    if (Object.values(TEAMS).some(t => t.name.toLowerCase() === name.toLowerCase())) return teamErr('There’s already a team with that name.');
+    lsSet('sc.myName', by.slice(0, 40));
+    const salt = uid() + uid(), t = { id: 't' + uid(), name: name.slice(0, 40), salt, hash: codeHash(salt, code), creator: by.slice(0, 40), created: Date.now(), updated: Date.now() };
+    TEAMS[t.id] = { ...t, _pending: true }; cacheTeams(); lsSet('sc.teams.mine', JSON.stringify([...mineTeams(), t.id]));
+    if (SYNC.db) SYNC.db.doc('teams/' + t.id).set(t).then(() => { if (TEAMS[t.id]) delete TEAMS[t.id]._pending; cacheTeams(); }).catch(() => toast('Couldn’t save the team online yet.'));
+    $('#teamModal').hidden = true; switchSpace(t.id).then(() => toast(`Team “${t.name}” made. Share the code ${code} with your scouts.`));
+    return;
+  }
+  if (f.id === 'tCodeForm') {
+    const code = $('#tNewCode').value.trim(), t = TEAMS[TEAM]; if (!/^\d{4}$/.test(code)) return teamErr('The new code needs to be exactly 4 digits.'); if (!t) return;
+    t.salt = uid() + uid(); t.hash = codeHash(t.salt, code); t.updated = Date.now(); cacheTeams();
+    const { _pending, ...doc } = t; if (SYNC.db) SYNC.db.doc('teams/' + t.id).set(doc).catch(() => toast('Couldn’t save the new code online yet.'));
+    TM.mode = null; renderTeamModal(`Code changed to ${code}.`); return;
+  }
+  if (f.classList.contains('tjoin')) {
+    if (Date.now() < TM.until) return;
+    const t = TEAMS[f.dataset.tid], code = f.querySelector('input').value.trim(); if (!t) return;
+    if (!/^\d{4}$/.test(code) || codeHash(t.salt, code) !== t.hash) {
+      if (++TM.fails >= 5) { TM.fails = 0; TM.until = Date.now() + 30000; setTimeout(() => { if (!$('#teamModal').hidden) renderTeamModal(); }, 30100); renderTeamModal(); return; }
+      return teamErr(`Wrong code for “${t.name}”.`);
+    }
+    TM.fails = 0; $('#teamModal').hidden = true; switchSpace(t.id).then(() => toast(`You joined “${t.name}”. This device will remember it.`));
+  }
+});
+$('#teamModal').addEventListener('click', e => {
+  if (e.target.id === 'teamModal' || e.target.id === 'tClose') { $('#teamModal').hidden = true; return; }
+  if (e.target.closest('[data-tcode]')) { TM.mode = 'code'; renderTeamModal(); return; }
+  if (e.target.id === 'tCodeCancel') { TM.mode = null; renderTeamModal(); return; }
+  if (e.target.closest('[data-tdel]')) { if (!(TM.delArmed && Date.now() - TM.delArmed < 4000)) { TM.delArmed = Date.now(); renderTeamModal(); return; } TM.delArmed = 0; deleteTeam(); return; }
+  const o = e.target.closest('[data-topen]'); if (o) { $('#teamModal').hidden = true; switchSpace(o.dataset.topen); return; }
+  const l = e.target.closest('[data-tleave]');
+  if (l) { const id = l.dataset.tleave; lsSet('sc.teams.joined', JSON.stringify(joinedTeams().filter(x => x !== id))); if (id === TEAM) switchSpace('').then(() => renderTeamModal('You left the team on this device.')); else renderTeamModal(); }
+});
+$('#teamModal').addEventListener('change', e => { if (e.target.id === 'myName') lsSet('sc.myName', e.target.value.trim().slice(0, 40)); });
+$('#teamModal').addEventListener('input', e => { if (e.target.inputMode === 'numeric') e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+$('#teamModal').addEventListener('keydown', e => { if (e.key === 'Escape') $('#teamModal').hidden = true; });
+
+/* ============================== competitions ============================== */
+const ui = { tab: lsGet('sc.tab') || 'next', event: '', sort: 'avgPts', sortDir: -1, q: '' };
+ui.event = lsGet(nsKey('sc.event')) || '';
+const curEvent = () => ST['events/' + ui.event] || null;
+function fixEvent() { if (!ST['events/' + ui.event]) ui.event = events()[0]?.id || ''; }
+function renderEvSel() {
+  fixEvent();
+  const evs = events();
+  $('#evSel').innerHTML = (evs.length ? evs.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('') : '<option value="">No competitions yet</option>') + '<option value="__new">+ New competition…</option>';
+  $('#evSel').value = ui.event || '';
+}
+$('#evSel').addEventListener('change', e => {
+  if (e.target.value === '__new') { renderEvSel(); openNewEvent(); return; }
+  ui.event = e.target.value; lsSet(nsKey('sc.event'), ui.event); render();
+});
+function openNewEvent() {
+  $('#evName').value = ''; $('#evUs').value = lsGet('sc.us') || ''; $('#evStart').value = todayStr(); $('#evEnd').value = ''; $('#evQueue').value = 20; $('#evErr').textContent = '';
+  $('#evModal').hidden = false; setTimeout(() => $('#evName').focus(), 30);
+}
+$('#evCancel').onclick = () => $('#evModal').hidden = true;
+$('#evModal').addEventListener('click', e => { if (e.target.id === 'evModal') $('#evModal').hidden = true; });
+$('#evModal').addEventListener('keydown', e => { if (e.key === 'Escape') $('#evModal').hidden = true; });
+$('#evUs').addEventListener('input', e => e.target.value = teamNum(e.target.value));
+$('#evForm').addEventListener('submit', e => { e.preventDefault(); $('#evSave').click(); });
+$('#evSave').onclick = () => {
+  const name = $('#evName').value.trim(); if (!name) { $('#evErr').textContent = 'Give the competition a name.'; return; }
+  const id = 'e' + uid(), us = teamNum($('#evUs').value); if (us) lsSet('sc.us', us);
+  put('events/' + id, { id, name: name.slice(0, 60), us, start: $('#evStart').value || '', end: $('#evEnd').value || '', queueMin: clamp(num($('#evQueue').value, 20), 0, 60), delayMin: 0, checklist: DEFAULT_CHECK.slice(), teams: [], created: Date.now() });
+  ui.event = id; lsSet(nsKey('sc.event'), id); $('#evModal').hidden = true; subEvents(); renderEvSel();
+  setTab(matchesOf(id).length ? 'next' : 'schedule'); toast(`Made “${name}”. Add the match schedule next.`);
+};
+async function deleteEvent(id) {
+  for (const k of Object.keys(ST)) if (k === 'events/' + id || k.startsWith(`events/${id}/`)) del(k);
+  for (const k of Object.keys(SYNC.subs)) if (k.startsWith(`events/${id}/`)) { try { SYNC.subs[k](); } catch (e) {} delete SYNC.subs[k]; }
+  ui.event = ''; fixEvent(); lsSet(nsKey('sc.event'), ui.event); renderEvSel(); render(); toast('Competition deleted.');
+}
+
+/* ============================== stats ============================== */
+function eventTeams(eid) {
+  const s = new Set((ST['events/' + eid]?.teams || []).map(String));
+  for (const m of matchesOf(eid)) [...(m.red || []), ...(m.blue || [])].forEach(t => t && s.add(String(t)));
+  for (const r of reportsOf(eid)) if (r.team) s.add(String(r.team));
+  return [...s].sort((a, b) => +a - +b);
+}
+function statsFor(eid) {
+  const out = {};
+  for (const t of eventTeams(eid)) out[t] = { team: t, n: 0, pts: 0, autoFuel: 0, teleFuel: 0, maxFuel: 0, autoClimb: 0, climbBest: 'none', climbPts: 0, l2: 0, defense: 0, issues: 0, driver: 0, driverN: 0, reports: [] };
+  for (const r of reportsOf(eid)) {
+    const s = out[r.team] || (out[r.team] = { team: String(r.team), n: 0, pts: 0, autoFuel: 0, teleFuel: 0, maxFuel: 0, autoClimb: 0, climbBest: 'none', climbPts: 0, l2: 0, defense: 0, issues: 0, driver: 0, driverN: 0, reports: [] });
+    s.n++; s.reports.push(r); const p = reportPts(r); s.pts += p;
+    s.autoFuel += num(r.autoFuel); s.teleFuel += num(r.teleFuel); s.maxFuel = Math.max(s.maxFuel, num(r.autoFuel) + num(r.teleFuel));
+    if (r.autoClimb) s.autoClimb++;
+    if ((CLIMB_RANK[r.climb] || 0) > (CLIMB_RANK[s.climbBest] || 0)) s.climbBest = r.climb;
+    s.climbPts += PTS.climb[r.climb] || 0; if ((CLIMB_RANK[r.climb] || 0) >= 2) s.l2++;
+    s.defense += num(r.defense); if (r.disabled || r.tipped) s.issues++;
+    if (r.driver) { s.driver += num(r.driver); s.driverN++; }
+  }
+  for (const s of Object.values(out)) {
+    const n = Math.max(1, s.n);
+    s.avgPts = s.n ? s.pts / n : null; s.avgAuto = s.n ? s.autoFuel / n : null; s.avgTele = s.n ? s.teleFuel / n : null;
+    s.avgClimb = s.n ? s.climbPts / n : null; s.l2Rate = s.n ? s.l2 / n : null; s.avgDef = s.n ? s.defense / n : null; s.avgDriver = s.driverN ? s.driver / s.driverN : null;
+    s.reports.sort((a, b) => matchOrder(a.match) - matchOrder(b.match));
+  }
+  return out;
+}
+const climbName = c => (CLIMBS.find(x => x[0] === c) || [, '–'])[1];
+
+/* ============================== tabs ============================== */
+function setTab(t) { ui.tab = t; lsSet('sc.tab', t); render(); }
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+function render() {
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
+  const ev = curEvent(), v = $('#view');
+  if (!ev) {
+    v.innerHTML = `<div class="empty"><h2>No competition yet</h2><p>Make one for your next event. Then add the match schedule, and scouts can start entering data.</p><button class="primary" id="emptyNew" style="margin-top:10px">+ New competition</button>
+      ${TEAM ? '' : `<p style="margin-top:14px">Scouting with your team? Use <b>Join team</b> at the top first, so everyone’s data goes to the same place.</p>`}</div>`;
+    return;
+  }
+  ({ next: renderNext, schedule: renderSchedule, scout: renderScout, teams: renderTeams, pick: renderPick }[ui.tab] || renderNext)(ev);
+}
+document.addEventListener('click', e => { if (e.target.id === 'emptyNew') openNewEvent(); });
+
+/* ============================== NEXT MATCH ============================== */
+function slotOf(m, t) { t = String(t); const ri = (m.red || []).map(String).indexOf(t); if (ri >= 0) return { side: 'red', i: ri }; const bi = (m.blue || []).map(String).indexOf(t); return bi >= 0 ? { side: 'blue', i: bi } : null; }
+function ourMatches(ev) { return ev.us ? matchesOf(ev.id).filter(m => slotOf(m, ev.us)) : []; }
+function nextOurMatch(ev) {
+  const now = Date.now(), delay = num(ev.delayMin) * 60000, list = ourMatches(ev);
+  return list.find(m => !m.done && (!m.time || m.time + delay > now - 4 * 60000)) || null;
+}
+function teamChip(t, st, us) {
+  const s = st[t] || {};
+  return `<div class="tcard ${String(t) === String(us) ? 'us' : ''}" data-team="${esc(t)}"><b>${esc(t)}</b><div class="st">${s.n ? `${fmt(s.avgPts)} pts avg · best climb ${esc(climbName(s.climbBest))}<br>${fmt(s.avgAuto)} auto fuel · ${fmt(s.avgTele)} teleop fuel` : 'Not scouted yet'}</div></div>`;
+}
+function renderNext(ev) {
+  const v = $('#view');
+  if (!ev.us) { v.innerHTML = `<div class="empty"><h2>Which team are you?</h2><p>Set your team number in the competition settings on the Schedule tab, and this page will count down to your matches.</p><button class="primary" data-goto="schedule" style="margin-top:10px">Go to settings</button></div>`; return; }
+  const m = nextOurMatch(ev), st = statsFor(ev.id), list = ourMatches(ev);
+  if (!list.length) { v.innerHTML = `<div class="empty"><h2>No matches for ${esc(ev.us)} yet</h2><p>Add the match schedule on the Schedule tab.</p><button class="primary" data-goto="schedule" style="margin-top:10px">Add schedule</button></div>`; return; }
+  let h = '';
+  if (m) {
+    const sl = slotOf(m, ev.us), side = sl.side, other = side === 'red' ? 'blue' : 'red';
+    h += `<div id="queueBox"></div>
+      <div class="nm-hero ${side}"><div><div class="lbl">Next match</div><div class="big">${esc(m.label)} · ${side === 'red' ? 'Red' : 'Blue'} ${sl.i + 1}</div>
+      <div class="lbl">${m.time ? `Scheduled ${esc(timeLabel(m.time))}${num(ev.delayMin) ? ` · running ${num(ev.delayMin)} min behind` : ''}` : 'No time set for this match'}</div></div>
+      <div id="countdown">${m.time ? '' : '--:--'}</div></div>
+      <div class="alli"><div class="side-${side}"><h3>With us (${side})</h3>${(m[side] || []).map(t => teamChip(t, st, ev.us)).join('')}</div>
+      <div class="side-${other}"><h3>Against (${other})</h3>${(m[other] || []).map(t => teamChip(t, st, ev.us)).join('')}</div></div>
+      <div class="row" style="margin:6px 0 14px"><button data-done="${esc(m.id)}">Mark ${esc(m.label)} played</button></div>`;
+  } else h += `<div class="card"><h2>That’s all your scheduled matches.</h2><p class="muted">Add playoff matches on the Schedule tab when you know them.</p></div>`;
+  h += `<div class="alli"><div class="card"><h2>Field running late?</h2><div class="delay"><button data-delay="-5">−5</button><b style="min-width:80px;text-align:center">${num(ev.delayMin)} min</b><button data-delay="5">+5</button><button data-delay="0" class="sm">Reset</button></div><p class="muted" style="font-size:13px;margin:8px 0 0">Shifts every countdown for everyone on your team.</p></div>
+    <div class="card check"><h2>Before ${m ? esc(m.label) : 'the match'}</h2>${(ev.checklist || DEFAULT_CHECK).map((c, i) => `<label><input type="checkbox" data-chk="${i}" ${m && chkGet(m.id, i) ? 'checked' : ''} ${m ? '' : 'disabled'}> ${esc(c)}</label>`).join('')}</div></div>
+    <div class="card"><h2>Our matches</h2><div class="scroll"><table class="mlist"><thead><tr><th>Match</th><th>Time</th><th>Red</th><th>Blue</th><th></th></tr></thead><tbody>${list.map(x => matchRow(x, ev, true)).join('')}</tbody></table></div></div>`;
+  v.innerHTML = h; tick();
+}
+function chkGet(mid, i) { return lsGet(nsKey(`sc.chk.${mid}.${i}`)) === '1'; }
+function matchRow(m, ev, compact) {
+  const scouted = new Set(reportsOf(ev.id).filter(r => r.matchId === m.id).map(r => String(r.team)));
+  const tn = (t, cls) => `<span class="tn ${cls} ${String(t) === String(ev.us) ? 'me' : ''} ${scouted.has(String(t)) ? 'sc' : ''}">${esc(t || '–')}</span>`;
+  return `<tr class="${m.done ? 'done' : ''}"><td><b>${esc(m.label)}</b></td><td>${esc(m.time ? timeLabel(m.time) : '–')}</td>
+    <td class="r">${(m.red || []).map(t => tn(t, 'r')).join(' ')}</td><td class="b">${(m.blue || []).map(t => tn(t, 'b')).join(' ')}</td>
+    <td>${compact ? '' : `<button class="sm" data-scoutm="${esc(m.id)}">Scout</button> <button class="sm" data-editm="${esc(m.id)}">Edit</button> <button class="sm danger" data-delm="${esc(m.id)}">✕</button>`}</td></tr>`;
+}
+function tick() {
+  const ev = curEvent(); if (!ev || ui.tab !== 'next') return;
+  const m = nextOurMatch(ev), cd = $('#countdown'), qb = $('#queueBox'); if (!m || !cd) return;
+  if (!m.time) return;
+  const t = m.time + num(ev.delayMin) * 60000 - Date.now(), a = Math.abs(t), hh = Math.floor(a / 3600000), mm = Math.floor(a % 3600000 / 60000), ss = Math.floor(a % 60000 / 1000);
+  cd.textContent = (t < 0 ? 'now ' : '') + (hh ? `${hh}:${String(mm).padStart(2, '0')}` : mm) + ':' + String(ss).padStart(2, '0');
+  const q = num(ev.queueMin, 20);
+  if (qb) qb.innerHTML = t > 0 && t <= q * 60000 ? `<div class="queue">Go to queue now! ${esc(m.label)} starts in about ${Math.ceil(t / 60000)} min.</div>` : '';
+}
+setInterval(tick, 1000);
+$('#view').addEventListener('click', e => {
+  const g = e.target.closest('[data-goto]'); if (g) { setTab(g.dataset.goto); return; }
+  const tc = e.target.closest('[data-team]'); if (tc) { openTeam(tc.dataset.team); return; }
+  const dl = e.target.closest('[data-delay]'); if (dl) { const ev = curEvent(); ev.delayMin = dl.dataset.delay === '0' ? 0 : Math.max(0, num(ev.delayMin) + +dl.dataset.delay); put('events/' + ev.id, ev); render(); return; }
+  const dn = e.target.closest('[data-done]'); if (dn) { const p = `events/${ui.event}/matches/${dn.dataset.done}`, m = ST[p]; if (m) { m.done = true; put(p, m); render(); } return; }
+});
+$('#view').addEventListener('change', e => { const c = e.target.closest('[data-chk]'); if (c) { const m = nextOurMatch(curEvent()); if (m) lsSet(nsKey(`sc.chk.${m.id}.${c.dataset.chk}`), c.checked ? '1' : '0'); } });
+
+/* ============================== SCHEDULE ============================== */
+const SCH = { edit: null };
+function renderSchedule(ev) {
+  const ms = matchesOf(ev.id), e = SCH.edit ? ST[`events/${ev.id}/matches/${SCH.edit}`] : null;
+  const val = (side, i) => e ? esc((e[side] || [])[i] || '') : '';
+  $('#view').innerHTML = `
+    <details class="card" ${ev.us ? '' : 'open'}><summary>Competition settings: ${esc(ev.name)}</summary>
+      <form class="evform" id="evEdit" style="margin-top:10px">
+        <label>Name<input data-ev="name" value="${esc(ev.name)}" maxlength="60"></label>
+        <label>Our team number<input data-ev="us" value="${esc(ev.us || '')}" inputmode="numeric" maxlength="5"></label>
+        <label>First day<input data-ev="start" type="date" value="${esc(ev.start || '')}"></label>
+        <label>Last day<input data-ev="end" type="date" value="${esc(ev.end || '')}"></label>
+        <label>Queue reminder (min)<input data-ev="queueMin" type="number" min="0" max="60" value="${esc(ev.queueMin ?? 20)}"></label>
+      </form>
+      <label style="display:block;margin-top:10px;font-size:12px;color:var(--muted)">Pre-match checklist (one per line)<textarea data-ev="checklist" style="min-height:90px;font:14px system-ui">${esc((ev.checklist || DEFAULT_CHECK).join('\n'))}</textarea></label>
+      <div class="row" style="margin-top:8px"><span class="grow"></span><button class="danger" id="evDel">Delete competition</button></div>
+    </details>
+    <div class="card"><h2>${e ? `Edit ${esc(e.label)}` : 'Add a match'}</h2>
+      <form class="mform" id="mForm">
+        <label>Match<input id="mLabel" placeholder="Q1" value="${e ? esc(e.label) : esc(nextLabel(ms))}" maxlength="8" required></label>
+        <label style="grid-column:span 2">Time<input id="mTime" type="datetime-local" value="${e && e.time ? localDT(e.time) : ''}"></label>
+        ${[0, 1, 2].map(i => `<label class="r">Red ${i + 1}<input data-side="red" data-i="${i}" inputmode="numeric" maxlength="5" value="${val('red', i)}"></label>`).join('')}
+        ${[0, 1, 2].map(i => `<label class="b">Blue ${i + 1}<input data-side="blue" data-i="${i}" inputmode="numeric" maxlength="5" value="${val('blue', i)}"></label>`).join('')}
+        <button class="primary">${e ? 'Save match' : 'Add match'}</button>${e ? '<button type="button" id="mCancel">Cancel</button>' : ''}
+      </form></div>
+    <details class="card"><summary>Paste the whole schedule</summary>
+      <p class="muted" style="font-size:14px">One match per line: the match name, an optional time, then six team numbers (red 1–3, then blue 1–3). Copying the schedule table from the FRC Events site or The Blue Alliance usually works.</p>
+      <textarea id="bulk" placeholder="Q1 9:00 254 1678 4414 118 148 1323&#10;Q2 9:07 971 2056 3310 6328 1690 4481"></textarea>
+      <div class="row" style="margin-top:8px"><label class="muted" style="font-size:13px">Day for these times <input type="date" id="bulkDay" value="${esc(ev.start || todayStr())}"></label><span class="grow"></span><button class="primary" id="bulkGo">Add matches</button></div>
+      <div class="muted" id="bulkMsg" style="font-size:13px;margin-top:6px"></div>
+    </details>
+    <div class="card"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Schedule</h2><span class="muted">${ms.length} match${ms.length === 1 ? '' : 'es'} · ✓ = scouted</span><span class="grow"></span>${ms.length ? '<button class="sm danger" id="mClear">Delete all matches</button>' : ''}</div>
+      ${ms.length ? `<div class="scroll"><table class="mlist"><thead><tr><th>Match</th><th>Time</th><th>Red</th><th>Blue</th><th></th></tr></thead><tbody>${ms.map(m => matchRow(m, ev, false)).join('')}</tbody></table></div>` : '<p class="muted">No matches yet. Add them above, or paste the whole schedule.</p>'}
+    </div>`;
+}
+function nextLabel(ms) { const q = ms.map(m => /^Q(\d+)$/i.exec(m.label || '')).filter(Boolean).map(x => +x[1]); return 'Q' + ((q.length ? Math.max(...q) : 0) + 1); }
+function parseTime(s, day) {
+  const m = /^(\d{1,2}):(\d{2})\s*([ap]\.?m\.?)?$/i.exec(s.trim()); if (!m) return null;
+  let h = +m[1]; const mi = +m[2], ap = (m[3] || '').toLowerCase();
+  if (ap.startsWith('p') && h < 12) h += 12; if (ap.startsWith('a') && h === 12) h = 0;
+  const [Y, M, D] = (day || todayStr()).split('-').map(Number); return new Date(Y, M - 1, D, h, mi).getTime();
+}
+$('#view').addEventListener('submit', e => {
+  if (e.target.id !== 'mForm') return; e.preventDefault();
+  const ev = curEvent(), label = $('#mLabel').value.trim().toUpperCase().replace(/\s+/g, '');
+  if (!label) return;
+  const red = [0, 1, 2].map(i => teamNum($(`[data-side=red][data-i="${i}"]`).value)), blue = [0, 1, 2].map(i => teamNum($(`[data-side=blue][data-i="${i}"]`).value));
+  const tv = $('#mTime').value, time = tv ? new Date(tv).getTime() : null;
+  const id = SCH.edit || ('m' + uid()), p = `events/${ev.id}/matches/${id}`;
+  if (!SCH.edit && matchesOf(ev.id).some(m => m.label === label)) { toast(`${label} is already in the schedule. Use Edit to change it.`); return; }
+  put(p, { ...(ST[p] || {}), id, label, time, red, blue }); SCH.edit = null; render(); toast(`Saved ${label}`);
+  setTimeout(() => { const f = $('[data-side=red][data-i="0"]'); if (f) f.focus(); }, 30);
+});
+$('#view').addEventListener('input', e => {
+  if (e.target.dataset.side) e.target.value = teamNum(e.target.value);
+  const k = e.target.dataset.ev; if (k === 'us') e.target.value = teamNum(e.target.value);
+});
+$('#view').addEventListener('change', e => {
+  const k = e.target.dataset.ev; if (!k) return; const ev = curEvent();
+  if (k === 'checklist') ev.checklist = e.target.value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20);
+  else if (k === 'queueMin') ev.queueMin = clamp(num(e.target.value, 20), 0, 60);
+  else if (k === 'name') { if (!e.target.value.trim()) return; ev.name = e.target.value.trim().slice(0, 60); }
+  else ev[k] = e.target.value;
+  if (k === 'us' && ev.us) lsSet('sc.us', ev.us);
+  put('events/' + ev.id, ev); renderEvSel(); toast('Saved');
+});
+let armed = {};
+function arm(key, btn, label) { if (armed[key] && Date.now() - armed[key] < 3500) { armed[key] = 0; return true; } armed[key] = Date.now(); const old = btn.textContent; btn.textContent = label || 'Click again'; setTimeout(() => { if (btn.isConnected) btn.textContent = old; }, 3500); return false; }
+$('#view').addEventListener('click', e => {
+  const t = e.target, ev = curEvent(); if (!ev) return;
+  if (t.id === 'evDel') { if (arm('ev', t, 'Click again to delete everything')) deleteEvent(ev.id); return; }
+  if (t.id === 'mCancel') { SCH.edit = null; render(); return; }
+  if (t.id === 'mClear') { if (arm('clr', t, 'Click again: delete all')) { for (const m of matchesOf(ev.id)) del(`events/${ev.id}/matches/${m.id}`); render(); } return; }
+  const ed = t.closest('[data-editm]'); if (ed) { SCH.edit = ed.dataset.editm; if (ui.tab !== 'schedule') setTab('schedule'); else render(); $('#main').scrollTo({ top: 0 }); return; }
+  const dm = t.closest('[data-delm]'); if (dm) { if (arm('dm' + dm.dataset.delm, dm, 'Sure?')) { del(`events/${ev.id}/matches/${dm.dataset.delm}`); render(); } return; }
+  const sm = t.closest('[data-scoutm]'); if (sm) { SC.matchId = sm.dataset.scoutm; saveDraft(); setTab('scout'); return; }
+  if (t.id === 'bulkGo') {
+    const day = $('#bulkDay').value, lines = $('#bulk').value.split(/\r?\n/); let added = 0, skipped = 0;
+    const have = new Set(matchesOf(ev.id).map(m => m.label));
+    for (const raw of lines) {
+      const line = raw.replace(/[|,\t]+/g, ' ').trim(); if (!line) continue;
+      const lm = /^((?:qual(?:ification)?s?|quals?|q|sf|f|p|practice|playoff|match)\s*-?\s*\d+(?:-\d+)?|\d+)\b/i.exec(line);
+      if (!lm) { skipped++; continue; }
+      let label = lm[1].replace(/qual(?:ification)?s?|quals?/i, 'Q').replace(/practice/i, 'P').replace(/match|playoff/i, 'Q').replace(/[\s-]+/g, '').toUpperCase();
+      if (/^\d+$/.test(label)) label = 'Q' + label;
+      let rest = line.slice(lm[0].length).trim(), time = null;
+      const tm = /^(?:[A-Za-z]{3}\s+)?(\d{1,2}:\d{2}\s*(?:[ap]\.?m\.?)?)/i.exec(rest);
+      if (tm) { time = parseTime(tm[1], day); rest = rest.slice(tm[0].length); }
+      const nums = (rest.match(/\b\d{1,5}\b/g) || []).slice(0, 6);
+      if (nums.length < 6) { skipped++; continue; }
+      if (have.has(label)) { skipped++; continue; }
+      const id = 'm' + uid(); put(`events/${ev.id}/matches/${id}`, { id, label, time, red: nums.slice(0, 3), blue: nums.slice(3, 6) }); have.add(label); added++;
+    }
+    render(); toast(`Added ${added} match${added === 1 ? '' : 'es'}${skipped ? `, skipped ${skipped} line${skipped === 1 ? '' : 's'}` : ''}.`);
+  }
+});
+
+/* ============================== SCOUT ============================== */
+const blankForm = () => ({ moved: false, autoFuel: 0, autoClimb: false, teleFuel: 0, passed: 0, defense: 0, climb: 'none', disabled: false, tipped: false, fouls: 0, driver: 0, notes: '' });
+const SC = (() => { try { const d = JSON.parse(lsGet(nsKey('sc.draft')) || 'null'); if (d && d.form) return d; } catch (e) {} return { matchId: '', slot: 'R1', manual: '', form: blankForm() }; })();
+const saveDraft = () => lsSet(nsKey('sc.draft'), JSON.stringify(SC));
+function scoutTeam(ev) {
+  if (SC.matchId === '__practice') return teamNum(SC.manual);
+  const m = ST[`events/${ev.id}/matches/${SC.matchId}`]; if (!m) return '';
+  const s = SLOTS.find(x => x[0] === SC.slot) || SLOTS[0]; return String((m[s[1]] || [])[s[2]] || '');
+}
+function renderScout(ev) {
+  const ms = matchesOf(ev.id);
+  if (!SC.matchId || (SC.matchId !== '__practice' && !ST[`events/${ev.id}/matches/${SC.matchId}`])) { const nx = ms.find(m => !reportsOf(ev.id).some(r => r.matchId === m.id)) || ms[0]; SC.matchId = nx ? nx.id : '__practice'; }
+  const f = SC.form;
+  const ctr = (k, name, sub, steps) => `<div class="ctr"><div class="nm">${name}${sub ? `<small>${sub}</small>` : ''}</div><div class="ct"><button data-inc="${k}" data-v="-1">−1</button><span class="val" id="v-${k}">${f[k]}</span>${steps.map(s => `<button class="plus" data-inc="${k}" data-v="${s}">+${s}</button>`).join('')}</div></div>`;
+  const tog = (k, label) => `<button data-tog="${k}" class="${f[k] ? 'on' : ''}">${label}</button>`;
+  $('#view').innerHTML = `
+    <div class="card"><div class="row"><label class="muted" style="font-size:13px">Scout <input id="scName" value="${esc(lsGet('sc.myName') || '')}" placeholder="Your name" maxlength="40" autocomplete="off"></label>
+      <label class="muted grow" style="font-size:13px">Match <select id="scMatch" style="width:100%">${ms.map(m => `<option value="${esc(m.id)}">${esc(m.label)}${m.time ? ' · ' + esc(timeLabel(m.time)) : ''}</option>`).join('')}<option value="__practice">Not on the schedule (type the team)</option></select></label></div>
+      <div id="scHead" style="margin-top:10px"></div></div>
+    <div class="sect"><h2>Auto (first 20 s)</h2>
+      <div class="ctr"><div class="nm">Left the start</div><div class="toggle">${tog('moved', 'Yes, it moved')}</div></div>
+      ${ctr('autoFuel', 'Fuel scored', '1 pt each', [1, 5])}
+      <div class="ctr"><div class="nm">Climbed level 1 in auto<small>15 pts</small></div><div class="toggle">${tog('autoClimb', 'Yes')}</div></div></div>
+    <div class="sect"><h2>Teleop</h2>
+      ${ctr('teleFuel', 'Fuel scored', 'only while their hub is active, 1 pt each', [1, 5, 10])}
+      ${ctr('passed', 'Fuel passed or fed', 'to a partner or their side', [1, 5])}
+      <div class="ctr"><div class="nm">Defense played</div><div class="opts">${[['0', 'None'], ['1', 'Some'], ['2', 'A lot']].map(([v, l]) => `<button data-opt="defense" data-v="${v}" class="${String(f.defense) === v ? 'on' : ''}">${l}</button>`).join('')}</div></div></div>
+    <div class="sect"><h2>Endgame climb</h2><div class="opts">${CLIMBS.map(([v, l]) => `<button data-opt="climb" data-v="${v}" class="${f.climb === v ? 'on' : ''}">${l}${PTS.climb[v] ? ` (${PTS.climb[v]})` : ''}</button>`).join('')}</div></div>
+    <div class="sect"><h2>Robot</h2>
+      <div class="ctr"><div class="nm">Problems</div><div class="toggle">${tog('disabled', 'Broke down / disabled')}${tog('tipped', 'Tipped over')}</div></div>
+      ${ctr('fouls', 'Fouls you saw', '', [1])}
+      <div class="ctr"><div class="nm">Driver skill</div><div class="opts">${[1, 2, 3, 4, 5].map(v => `<button data-opt="driver" data-v="${v}" class="${+f.driver === v ? 'on' : ''}">${v}</button>`).join('')}</div></div>
+      <label style="display:block;margin-top:8px"><span class="muted" style="font-size:13px">Notes</span><textarea id="scNotes" style="font:15px system-ui;min-height:70px" placeholder="Fast intake, shot from far, got pinned…">${esc(f.notes)}</textarea></label></div>
+    <div class="submitbar"><span class="muted" id="scPts"></span><button class="primary" id="scSubmit">Save report</button><button id="scReset">Clear</button></div>`;
+  $('#scMatch').value = SC.matchId; renderScoutHead(); updPts();
+}
+function renderScoutHead() {
+  const ev = curEvent(), h = $('#scHead'); if (!ev || !h) return;
+  const t = scoutTeam(ev), s = SLOTS.find(x => x[0] === SC.slot) || SLOTS[0], cls = s[1] === 'red' ? 'r' : 'b';
+  const dup = t && reportsOf(ev.id).filter(r => r.matchId === SC.matchId && String(r.team) === t);
+  h.innerHTML = SC.matchId === '__practice'
+    ? `<label class="muted" style="font-size:13px">Team number <input id="scManual" inputmode="numeric" maxlength="5" value="${esc(SC.manual)}" style="font-size:22px;width:140px"></label>`
+    : `<div class="slots">${SLOTS.map(([k, side]) => `<button data-slot="${k}" class="${side === 'red' ? 'r' : 'b'} ${SC.slot === k ? 'on' : ''}">${k}</button>`).join('')}</div>
+       <div class="who ${cls}">${t ? esc(t) : '<span class="muted" style="font-size:20px">No team in this spot</span>'}</div>
+       ${dup && dup.length ? `<div class="warnbox">Already scouted by ${esc(dup.map(r => r.scout || 'someone').join(', '))}. Saving adds another report.</div>` : ''}`;
+}
+function updPts() { const e = $('#scPts'); if (e) e.textContent = `≈ ${reportPts(SC.form)} pts`; }
+$('#view').addEventListener('click', e => {
+  if (ui.tab !== 'scout') return; const t = e.target.closest('button'); if (!t) return; const f = SC.form, ev = curEvent();
+  if (t.dataset.inc) { const k = t.dataset.inc; f[k] = Math.max(0, num(f[k]) + +t.dataset.v); $('#v-' + k).textContent = f[k]; saveDraft(); updPts(); if (navigator.vibrate) navigator.vibrate(8); return; }
+  if (t.dataset.tog) { const k = t.dataset.tog; f[k] = !f[k]; t.classList.toggle('on', f[k]); saveDraft(); updPts(); return; }
+  if (t.dataset.opt) { const k = t.dataset.opt, v = t.dataset.v; f[k] = k === 'climb' ? v : (String(f[k]) === v && k === 'driver' ? 0 : +v); t.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(f[k]) === b.dataset.v)); saveDraft(); updPts(); return; }
+  if (t.dataset.slot) { SC.slot = t.dataset.slot; saveDraft(); renderScoutHead(); return; }
+  if (t.id === 'scReset') { if (arm('rs', t, 'Clear form?')) { SC.form = blankForm(); saveDraft(); render(); } return; }
+  if (t.id === 'scSubmit') {
+    const team = scoutTeam(ev); if (!team) { toast('Pick a match and a robot first.'); return; }
+    const scout = ($('#scName').value || '').trim(); if (scout) lsSet('sc.myName', scout.slice(0, 40));
+    const m = ST[`events/${ev.id}/matches/${SC.matchId}`], id = 'r' + uid();
+    const r = { id, matchId: SC.matchId === '__practice' ? '' : SC.matchId, match: m ? m.label : 'Practice', team, slot: SC.matchId === '__practice' ? '' : SC.slot, scout: scout.slice(0, 40), ...clone(SC.form), created: Date.now() };
+    r.notes = String(r.notes || '').slice(0, 500); r.pts = reportPts(r);
+    put(`events/${ev.id}/reports/${id}`, r);
+    toast(`Saved ${r.match} · ${team} (${r.pts} pts)`);
+    SC.form = blankForm();
+    if (m) { const ms = matchesOf(ev.id), i = ms.findIndex(x => x.id === m.id); if (i >= 0 && ms[i + 1]) SC.matchId = ms[i + 1].id; }
+    saveDraft(); render(); $('#main').scrollTo({ top: 0 });
+  }
+});
+$('#view').addEventListener('change', e => {
+  if (ui.tab !== 'scout') return;
+  if (e.target.id === 'scMatch') { SC.matchId = e.target.value; saveDraft(); renderScoutHead(); }
+  if (e.target.id === 'scName') lsSet('sc.myName', e.target.value.trim().slice(0, 40));
+});
+$('#view').addEventListener('input', e => {
+  if (ui.tab !== 'scout') return;
+  if (e.target.id === 'scNotes') { SC.form.notes = e.target.value; saveDraft(); }
+  if (e.target.id === 'scManual') { e.target.value = teamNum(e.target.value); SC.manual = e.target.value; saveDraft(); }
+});
+
+/* ============================== TEAMS ============================== */
+const COLS = [['team', 'Team'], ['n', 'Matches'], ['avgPts', 'Avg pts'], ['avgAuto', 'Auto fuel'], ['avgTele', 'Teleop fuel'], ['maxFuel', 'Most fuel'], ['climb', 'Best climb'], ['l2Rate', 'L2+ rate'], ['avgDef', 'Defense'], ['issues', 'Problems'], ['avgDriver', 'Driver']];
+function renderTeams(ev) {
+  const st = statsFor(ev.id); let rows = Object.values(st);
+  const q = ui.q.trim(); if (q) rows = rows.filter(s => s.team.includes(q));
+  const key = ui.sort, dir = ui.sortDir;
+  const val = s => key === 'team' ? +s.team : key === 'climb' ? CLIMB_RANK[s.climbBest] || 0 : (s[key] ?? -1);
+  rows.sort((a, b) => (val(a) - val(b)) * dir || +a.team - +b.team);
+  const maxPts = Math.max(1, ...rows.map(s => s.avgPts || 0));
+  const nRep = reportsOf(ev.id).length;
+  $('#view').innerHTML = `<div class="row" style="margin-bottom:12px"><h1 style="margin:0">Teams</h1><span class="muted">${rows.length} teams · ${nRep} report${nRep === 1 ? '' : 's'}</span><span class="grow"></span>
+    <input id="tq" placeholder="Find a team #" inputmode="numeric" value="${esc(ui.q)}" style="width:150px"><button id="csv">Download CSV</button></div>
+    ${rows.length ? `<div class="card scroll" style="padding:0"><table class="stbl"><thead><tr>${COLS.map(([k, n]) => `<th data-sort="${k}" class="${ui.sort === k ? 'on' : ''}">${n}${ui.sort === k ? (dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(s => `<tr data-team="${esc(s.team)}"><td><b>${esc(s.team)}</b>${String(s.team) === String(ev.us) ? ' <span class="muted">(us)</span>' : ''}</td><td>${s.n}</td>
+      <td>${s.n ? fmt(s.avgPts) : '–'}<span class="bar" style="width:${s.n ? Math.round((s.avgPts / maxPts) * 50) : 0}px"></span></td>
+      <td>${s.n ? fmt(s.avgAuto) : '–'}</td><td>${s.n ? fmt(s.avgTele) : '–'}</td><td>${s.n ? s.maxFuel : '–'}</td><td>${s.n ? esc(climbName(s.climbBest)) : '–'}</td>
+      <td>${s.n ? Math.round(s.l2Rate * 100) + '%' : '–'}</td><td>${s.n ? fmt(s.avgDef) : '–'}</td><td>${s.n ? s.issues : '–'}</td><td>${s.avgDriver != null ? fmt(s.avgDriver) : '–'}</td></tr>`).join('')}
+    </tbody></table></div><p class="muted" style="font-size:13px">Click a column to sort. Avg pts is estimated from scouting: fuel, auto climb and endgame climb. Fouls and alliance bonuses aren't counted.</p>`
+    : '<div class="empty">No teams yet. Add the schedule or scout a match.</div>'}`;
+}
+$('#view').addEventListener('click', e => {
+  if (ui.tab !== 'teams') return;
+  const th = e.target.closest('[data-sort]'); if (th) { const k = th.dataset.sort; if (ui.sort === k) ui.sortDir *= -1; else { ui.sort = k; ui.sortDir = k === 'team' ? 1 : -1; } render(); return; }
+  if (e.target.id === 'csv') exportCSV();
+});
+$('#view').addEventListener('input', e => { if (e.target.id === 'tq') { ui.q = teamNum(e.target.value); const pos = e.target.selectionStart; render(); const n = $('#tq'); n.focus(); n.setSelectionRange(pos, pos); } });
+async function exportCSV() {
+  const ev = curEvent(), rs = reportsOf(ev.id).sort((a, b) => matchOrder(a.match) - matchOrder(b.match));
+  const cols = ['match', 'team', 'slot', 'scout', 'moved', 'autoFuel', 'autoClimb', 'teleFuel', 'passed', 'defense', 'climb', 'disabled', 'tipped', 'fouls', 'driver', 'pts', 'notes'];
+  const q = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = [cols.join(','), ...rs.map(r => cols.map(c => q(c === 'pts' ? reportPts(r) : r[c])).join(','))].join('\n');
+  const name = (ev.name.replace(/[^\w\- ]+/g, '').trim() || 'scouting') + ' scouting.csv';
+  const c = self.claude; let d = null;
+  if (c && typeof c.use === 'function') { try { d = await c.use('downloads'); } catch (e) {} }
+  if (d) { try { await d.save({ filename: name, data: csv }); } catch (e) { if (!(e && e.code === 'declined')) toast('Download was blocked.'); } return; }
+  const u = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1500);
+}
+
+/* team detail */
+const TV = { team: null };
+function openTeam(t) { TV.team = String(t); $('#teamView').hidden = false; renderTeamView(); }
+function renderTeamView() {
+  const ev = curEvent(); if (!ev || !TV.team) return;
+  const s = statsFor(ev.id)[TV.team] || { n: 0, reports: [] }, pk = pickOf(ev.id), rank = pk.order.indexOf(TV.team);
+  const upcoming = matchesOf(ev.id).filter(m => slotOf(m, TV.team) && !m.done);
+  $('#tvBox').innerHTML = `<div class="row"><h2 style="font-size:28px">${esc(TV.team)}</h2><span class="muted">${rank >= 0 ? `#${rank + 1} on the pick list` : pk.dnp.includes(TV.team) ? 'Do not pick' : 'Not on the pick list'}</span><span class="grow"></span><button id="tvClose">Close</button></div>
+    ${s.n ? `<div class="kv"><div><b>${fmt(s.avgPts)}</b><span>avg pts</span></div><div><b>${fmt(s.avgAuto)}</b><span>auto fuel</span></div><div><b>${fmt(s.avgTele)}</b><span>teleop fuel</span></div>
+      <div><b>${esc(climbName(s.climbBest))}</b><span>best climb</span></div><div><b>${Math.round(s.l2Rate * 100)}%</b><span>climbs L2+</span></div><div><b>${s.issues}</b><span>problems</span></div></div>` : '<p>No scouting reports yet.</p>'}
+    ${pk.notes[TV.team] ? `<div class="tmsg">Pick list note: ${esc(pk.notes[TV.team])}</div>` : ''}
+    ${upcoming.length ? `<h3>Coming up</h3><p style="color:var(--text)">${upcoming.map(m => { const sl = slotOf(m, TV.team); return `${esc(m.label)} (${sl.side} ${sl.i + 1}${m.time ? ', ' + esc(timeLabel(m.time)) : ''})`; }).join(' · ')}</p>` : ''}
+    <h3>Reports (${s.n})</h3>
+    <div>${s.reports.map(r => `<div class="rep"><div class="row"><b>${esc(r.match)}</b><span class="muted">${esc(r.scout || 'unknown scout')}</span><span class="grow"></span><b>${reportPts(r)} pts</b><button class="sm danger" data-delr="${esc(r.id)}">Delete</button></div>
+      <div class="muted">Auto ${num(r.autoFuel)} fuel${r.autoClimb ? ' + L1 climb' : ''}${r.moved ? '' : ' · didn’t move'} · Teleop ${num(r.teleFuel)} fuel${num(r.passed) ? `, ${num(r.passed)} passed` : ''} · Climb ${esc(climbName(r.climb))}${num(r.defense) ? ` · Defense ${['', 'some', 'a lot'][num(r.defense)]}` : ''}${r.disabled ? ' · broke down' : ''}${r.tipped ? ' · tipped' : ''}${r.driver ? ` · driver ${r.driver}/5` : ''}</div>
+      ${r.notes ? `<div>${esc(r.notes)}</div>` : ''}</div>`).join('')}</div>`;
+}
+$('#teamView').addEventListener('click', e => {
+  if (e.target.id === 'teamView' || e.target.id === 'tvClose') { $('#teamView').hidden = true; TV.team = null; return; }
+  const d = e.target.closest('[data-delr]'); if (d && arm('dr' + d.dataset.delr, d, 'Sure?')) { del(`events/${ui.event}/reports/${d.dataset.delr}`); renderTeamView(); if (ui.tab !== 'scout') render(); }
+});
+$('#teamView').addEventListener('keydown', e => { if (e.key === 'Escape') { $('#teamView').hidden = true; TV.team = null; } });
+
+/* ============================== PICK LIST ============================== */
+const PK = { drag: null };
+function savePick(ev, pk) { put(`events/${ev.id}/meta/picklist`, { order: pk.order, picked: pk.picked, dnp: pk.dnp, notes: pk.notes }); }
+function getPick(ev) { const p = pickOf(ev.id); return { order: (p.order || []).map(String), picked: (p.picked || []).map(String), dnp: (p.dnp || []).map(String), notes: { ...(p.notes || {}) } }; }
+function renderPick(ev) {
+  const pk = getPick(ev), st = statsFor(ev.id);
+  const missing = eventTeams(ev.id).filter(t => !pk.order.includes(t) && !pk.dnp.includes(t) && t !== String(ev.us));
+  const row = (t, i, inDnp) => { const s = st[t] || {}; return `<div class="prow ${pk.picked.includes(t) ? 'picked' : ''}" data-pt="${esc(t)}">
+    <span class="grip" data-grip="${esc(t)}" title="Drag to reorder">${inDnp ? '' : '≡'}</span><span class="prank">${inDnp ? '' : i + 1}</span>
+    <span class="ptn" data-team="${esc(t)}">${esc(t)}</span>
+    <div class="pinfo"><small>${s.n ? `${fmt(s.avgPts)} pts · ${fmt(s.avgTele)} teleop fuel · climb ${esc(climbName(s.climbBest))} · ${s.n} match${s.n === 1 ? '' : 'es'}` : 'Not scouted'}</small>
+      <input data-note="${esc(t)}" value="${esc(pk.notes[t] || '')}" placeholder="Note: great defender, slow intake…" maxlength="120"></div>
+    <div class="pact">${inDnp ? `<button class="sm" data-undnp="${esc(t)}">Move back</button>` : `<button class="sm" data-up="${esc(t)}" aria-label="Move up">↑</button><button class="sm" data-down="${esc(t)}" aria-label="Move down">↓</button>
+      <button class="sm ${pk.picked.includes(t) ? 'on' : ''}" data-picked="${esc(t)}">${pk.picked.includes(t) ? 'Picked' : 'Mark picked'}</button><button class="sm" data-dnp="${esc(t)}">Don’t pick</button>`}
+      <button class="sm danger" data-prm="${esc(t)}" aria-label="Remove">✕</button></div></div>`; };
+  $('#view').innerHTML = `<div class="row" style="margin-bottom:10px"><h1 style="margin:0">Pick list</h1><span class="grow"></span>
+      <input id="pAdd" placeholder="Add team #" inputmode="numeric" maxlength="5" style="width:130px"><button id="pAddBtn">Add</button>
+      ${missing.length ? `<button id="pAddAll">Add ${missing.length} unranked team${missing.length === 1 ? '' : 's'}</button>` : ''}<button id="pSort">Sort by avg pts</button></div>
+    <p class="muted" style="font-size:14px;margin-top:0">Drag ≡ or use the arrows to rank. During alliance selection, tap <b>Mark picked</b> as teams get taken. Everyone on your team sees changes live, so have one person edit at a time.</p>
+    ${pk.order.length ? `<div class="plist" id="plist">${pk.order.map((t, i) => row(t, i, false)).join('')}</div>` : '<div class="empty">The list is empty. Add teams one at a time, or add every team at the competition at once.</div>'}
+    ${pk.dnp.length ? `<h2 style="margin-top:22px">Don’t pick</h2><div class="plist">${pk.dnp.map(t => row(t, 0, true)).join('')}</div>` : ''}`;
+}
+$('#view').addEventListener('click', e => {
+  if (ui.tab !== 'pick') return; const ev = curEvent(), pk = getPick(ev), t = e.target.closest('button'); if (!t) return;
+  const move = (team, d) => { const i = pk.order.indexOf(team), j = i + d; if (i < 0 || j < 0 || j >= pk.order.length) return; [pk.order[i], pk.order[j]] = [pk.order[j], pk.order[i]]; };
+  const ds = t.dataset;
+  if (t.id === 'pAddBtn') { const n = teamNum($('#pAdd').value); if (!n) return; if (pk.order.includes(n) || pk.dnp.includes(n)) { toast(`${n} is already on the list.`); return; } pk.order.push(n); }
+  else if (t.id === 'pAddAll') { const st = statsFor(ev.id); eventTeams(ev.id).filter(x => !pk.order.includes(x) && !pk.dnp.includes(x) && x !== String(ev.us)).sort((a, b) => (st[b]?.avgPts ?? -1) - (st[a]?.avgPts ?? -1)).forEach(x => pk.order.push(x)); }
+  else if (t.id === 'pSort') { if (!arm('ps', t, 'Click again to re-sort the whole list')) return; const st = statsFor(ev.id); pk.order.sort((a, b) => (st[b]?.avgPts ?? -1) - (st[a]?.avgPts ?? -1)); }
+  else if (ds.up) move(ds.up, -1);
+  else if (ds.down) move(ds.down, 1);
+  else if (ds.picked) { const x = ds.picked; pk.picked = pk.picked.includes(x) ? pk.picked.filter(y => y !== x) : [...pk.picked, x]; }
+  else if (ds.dnp) { pk.order = pk.order.filter(y => y !== ds.dnp); pk.dnp.push(ds.dnp); }
+  else if (ds.undnp) { pk.dnp = pk.dnp.filter(y => y !== ds.undnp); pk.order.push(ds.undnp); }
+  else if (ds.prm) { pk.order = pk.order.filter(y => y !== ds.prm); pk.dnp = pk.dnp.filter(y => y !== ds.prm); pk.picked = pk.picked.filter(y => y !== ds.prm); }
+  else return;
+  savePick(ev, pk); render();
+});
+$('#view').addEventListener('change', e => { if (ui.tab !== 'pick' || !e.target.dataset.note) return; const ev = curEvent(), pk = getPick(ev); const v = e.target.value.trim().slice(0, 120); if (v) pk.notes[e.target.dataset.note] = v; else delete pk.notes[e.target.dataset.note]; savePick(ev, pk); });
+$('#view').addEventListener('keydown', e => { if (e.target.id === 'pAdd' && e.key === 'Enter') $('#pAddBtn').click(); });
+/* touch + mouse drag to reorder */
+$('#view').addEventListener('pointerdown', e => {
+  const g = e.target.closest('[data-grip]'); if (!g || ui.tab !== 'pick' || !g.textContent.trim()) return;
+  e.preventDefault(); PK.drag = { team: g.dataset.grip, target: null, after: false }; g.closest('.prow').classList.add('dragging');
+  try { g.setPointerCapture(e.pointerId); } catch (err) {}
+});
+$('#view').addEventListener('pointermove', e => {
+  if (!PK.drag) return;
+  $$('.prow').forEach(r => r.classList.remove('drop', 'dropA'));
+  const rows = $$('#plist .prow'); let tgt = null, after = false;
+  for (const r of rows) { const b = r.getBoundingClientRect(); if (e.clientY >= b.top && e.clientY <= b.bottom) { tgt = r; after = e.clientY > b.top + b.height / 2; break; } }
+  if (!tgt && rows.length) { const last = rows[rows.length - 1], b = last.getBoundingClientRect(); if (e.clientY > b.bottom) { tgt = last; after = true; } }
+  if (tgt) tgt.classList.add(after ? 'dropA' : 'drop');
+  PK.drag.target = tgt ? tgt.dataset.pt : null; PK.drag.after = after;
+  const main = $('#main'), mb = main.getBoundingClientRect(); if (e.clientY < mb.top + 40) main.scrollBy(0, -12); else if (e.clientY > mb.bottom - 40) main.scrollBy(0, 12);
+});
+function endDrag() {
+  const d = PK.drag; if (!d) return; PK.drag = null;
+  const ev = curEvent(), pk = getPick(ev);
+  if (d.target && d.target !== d.team) {
+    pk.order = pk.order.filter(x => x !== d.team); let j = pk.order.indexOf(d.target); if (d.after) j++;
+    pk.order.splice(j, 0, d.team); savePick(ev, pk);
+  }
+  render();
+}
+$('#view').addEventListener('pointerup', endDrag);
+$('#view').addEventListener('pointercancel', endDrag);
+
+/* ============================== boot ============================== */
+loadStore();
+fixEvent();
+renderTeamBtn();
+renderEvSel();
+render();
+setSync();
+initSync();
+}
+</script>
+</body>
+</html>
